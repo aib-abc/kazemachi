@@ -1,5 +1,7 @@
 # 风见町 · Kazemachi
 
+**作者**　[aib-abc](https://github.com/aib-abc) · gpt6.3astra
+
 一款用 Three.js 制作的日式动画风格 3D 漫游应用。沿四谷的红扶手走下石阶，在海边等一班电车，或飞上屋顶看城市入夜。安卓和桌面浏览器均可离线游玩。
 
 **[直接下载安卓 APK](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi.apk)** · [下载电脑离线版](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi-desktop.html) · [观看演示视频](https://github.com/aib-abc/kazemachi/releases/download/v1.0.0/Kazemachi-tour-1080p.mp4)
