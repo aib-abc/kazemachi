@@ -1,8 +1,12 @@
 # 风见町 · Kazemachi
 
-**作者**　[aib-abc](https://github.com/aib-abc) · gpt6.3astra
+**项目作者**　[aib-abc](https://github.com/aib-abc) · gpt6.3astra
 
 一款用 Three.js 制作的日式动画风格 3D 漫游应用。沿四谷的红扶手走下石阶，在海边等一班电车，或飞上屋顶看城市入夜。安卓和桌面浏览器均可离线游玩。
+
+> 作者免费发布本项目，不以营利为目的，倡导仅用于学习交流。**[MIT 许可](LICENSE)仅适用于作者有权许可的原创代码，允许商用。**
+>
+> **角色、模型、美术等素材不随代码授权。** 第三方素材归各自权利人，项目作者不拥有这些素材的版权，也不能代为授权。转发整包或复用素材前，请先核实权限并阅读[素材清单与免责声明](NOTICE.md)。
 
 **[直接下载安卓 APK](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi.apk)** · [下载电脑离线版](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi-desktop.html) · [观看演示视频](https://github.com/aib-abc/kazemachi/releases/download/v1.0.0/Kazemachi-tour-1080p.mp4)
 
@@ -26,4 +30,8 @@
 - **电脑**　下载发布页的单文件 HTML，用 Chrome 或 Edge 打开。按 WASD 移动，拖动鼠标环视，F 飞行，V 切换人称，M 选择地图。
 - **开发**　在仓库根目录运行 `python -m http.server 8000 --bind 127.0.0.1 --directory game`，打开 [本地预览](http://127.0.0.1:8000/)。安卓打包见[构建说明](android/构建说明.md)。
 
-四谷场景以实拍照片和[原三维场景](https://yotsuya-steps-kaze26.exact-iris-9634.chatgpt.site/)为基础。其余地图结合日本街区与园林资料原创设计。角色使用 A77 模型。运行库许可见 [Three.js](game/THREE-LICENSE.txt)。
+## 许可与责任
+
+软件按现状提供，不保证无错误或适配所有设备。使用者对自己的修改和传播行为依法负责。在适用法律允许的范围内，作者对由此造成的损失不承担责任。法律规定不得免除的责任除外。
+
+[完整声明与素材来源](NOTICE.md) · [Three.js 许可证](game/THREE-LICENSE.txt) · [署名更正或权利反馈](https://github.com/aib-abc/kazemachi/issues/new)

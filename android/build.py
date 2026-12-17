@@ -109,6 +109,9 @@ def assemble(work, smoke):
             raise RuntimeError("Missing icon.png or invalid PNG signature")
         shutil.copyfile(scene, icon / "scene.png")
     files = {}
+    if not smoke:
+        for document in ("LICENSE", "NOTICE.md"):
+            files["assets/" + document] = ROOT.parent / document
     for file in sorted(content.rglob("*")):
         name = file.relative_to(content)
         if file.is_symlink() or content.resolve() not in file.resolve().parents:
