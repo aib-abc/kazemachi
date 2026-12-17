@@ -2,7 +2,9 @@
 
 一款用 Three.js 制作的日式动画风格 3D 漫游应用。沿四谷的红扶手走下石阶，在海边等一班电车，或飞上屋顶看城市入夜。安卓和桌面浏览器均可离线游玩。
 
-**[下载安卓安装包、电脑版和演示视频](https://github.com/aib-abc/kazemachi/releases/latest)** · [操作指南](使用说明.md) · [实测截图](安卓实测/)
+**[直接下载安卓 APK](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi.apk)** · [下载电脑离线版](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi-desktop.html) · [观看演示视频](https://github.com/aib-abc/kazemachi/releases/download/v1.0.0/Kazemachi-tour-1080p.mp4)
+
+[最新版本](https://github.com/aib-abc/kazemachi/releases/latest) · [操作指南](使用说明.md) · [实测截图](安卓实测/)
 
 | 四谷坂道 | 水镜湖 | 雨音庭园 |
 | --- | --- | --- |
@@ -11,6 +13,10 @@
 | ![屋顶花园](安卓实测/地图_4.png) | ![海滨道口](安卓实测/地图_5.png) | ![朝雾家](安卓实测/地图_6.png) |
 
 六张地图共有 31 个传送点。可在第一、第三人称之间切换，调整步行和飞行速度，体验落樱、初夏、黄昏、星夜和细雨，施放火焰、水流、雷电和水龙四种魔法。
+
+## 自定义操作
+
+在右上角打开设置，或按 **P**。默认向右拖向右看，向上拖抬头。「方向」可以独立反转镜头和摇杆的横纵轴，或切回旧版镜头。「触屏布局」可以拖动、缩放按键并左右互换。「键盘改键」支持 19 项操作的主键和备用键。
 
 ## 运行
 

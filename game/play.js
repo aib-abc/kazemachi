@@ -4,9 +4,28 @@ const T=THREE,V=T.Vector3,$=id=>document.getElementById(id),pi=Math.PI,rad=pi/18
 let busy=true,halt=false,removed=false;
 const cfg={steps:['四谷坂道','春日 · 红扶手与石阶','spring'],lake:['水镜湖','晚霞 · 湖畔山城','dusk'],garden:['雨音庭园','细雨 · 茶亭与朱桥','rain'],city:['晴空新宿','暮色 · 屋顶与铁道','dusk'],coast:['汐见海岸','晴天 · 海滨电车','summer'],town:['朝雾小镇','初夏 · 和室与旧街','summer']};
 const android=/Android/i.test(navigator.userAgent),lite=android&&((navigator.deviceMemory||6)<=3||/sdk_gphone|emulator|Android.*x86/i.test(navigator.userAgent));
-let pref={speed:1,view:3,volume:true,quality:lite?0:1,sens:1,radius:4.43,avatar:true};
-try{Object.assign(pref,JSON.parse(localStorage.getItem('kaze.prefs')||'{}'))}catch{}
-function save(){try{localStorage.setItem('kaze.prefs',JSON.stringify(pref))}catch{}}
+let pref={speed:1,view:3,volume:true,quality:lite?0:1,sens:1,radius:4.43,avatar:true,invertX:false,invertY:false,stickX:false,stickY:false,flightPitch:true};
+// Prefer the app's own store on Android. Existing 1.0 saves and the standalone
+// desktop version use Web Storage, which can be cleared independently by WebView.
+const store=window.KazePreferences;
+function loadPrefs(read){
+ try{
+  const data=JSON.parse(read()||'null');
+  if(data&&typeof data==='object'&&!Array.isArray(data)){Object.assign(pref,data);return true}
+ }catch{}
+ return false
+}
+if(!loadPrefs(()=>store?.read()))loadPrefs(()=>localStorage.getItem('kaze.prefs'));
+function save(){
+ const data=JSON.stringify(pref);
+ try{
+  if(store){if(store.write(data))return true}
+  else{localStorage.setItem('kaze.prefs',data);return true}
+ }catch{}
+ console.warn('无法保存偏好');
+ window.setTimeout(()=>ui.hint('无法保存设置，改动仅本次有效'),100)
+ return false
+}
 const query=new URLSearchParams(location.search),state={pref,cfg,id:'steps',weather:'spring',flying:false,menu:'',place:0,keys:new Set(),joy:[0,0],rise:0,drop:0,yaw:0,pitch:0,pos:new V(),lastSpell:{},spots:[],hide:false,t:0};
 const s=state,P=s.pos,dir=new V(),canvas=$('game');
 window.K=s;
@@ -109,14 +128,14 @@ function toggleFlight(){
  if(s.menu||busy)return;
  s.flying=!s.flying;vy=s.flying?2.72:0;
  if(s.flying)P.y=Math.min(P.y+.19,support(P.x,P.z,P.y).ceiling-1.55);
- ui.refresh();ui.hint(s.flying?'飞行　·　向上看可爬升，箭头控制高度':'步行　·　自动降落')
+ ui.refresh();ui.hint(s.flying?(pref.flightPitch?'飞行　·　向上看可爬升，箭头控制高度':'平飞　·　使用箭头控制高度'):'步行　·　自动降落')
 }
 const movement=new V(),vel=new V(),target=new V(),point=new V();
 function move(dt){
  let k=s.keys,num=(a,b)=>+(k.has(a)||k.has(b));
- let a=s.joy[0]+num('KeyD','ArrowRight')-num('KeyA','ArrowLeft'),b=-s.joy[1]+num('KeyW','ArrowUp')-num('KeyS','ArrowDown');
+ let a=(pref.stickX?-1:1)*s.joy[0]+num('KeyD','ArrowRight')-num('KeyA','ArrowLeft'),b=(pref.stickY?1:-1)*s.joy[1]+num('KeyW','ArrowUp')-num('KeyS','ArrowDown');
  let mag=Math.max(1,Math.hypot(a,b));a/=mag;b/=mag;
- const yaw=s.yaw,p=s.pitch,fy=s.flying?Math.cos(p):1,top=pref.speed*(s.flying?6.5:1.43)*(k.has('ShiftLeft')?1.68:1);
+ const yaw=s.yaw,p=s.pitch,fy=s.flying&&pref.flightPitch?Math.cos(p):1,top=pref.speed*(s.flying?6.5:1.43)*(k.has('ShiftLeft')?1.68:1);
  movement.set(b*Math.sin(yaw)*fy+a*Math.cos(yaw),0,-b*Math.cos(yaw)*fy+a*Math.sin(yaw)).multiplyScalar(top);
  vel.lerp(movement,1-Math.exp(-15*dt));if(vel.lengthSq()<.00018)vel.setScalar(0);
  const prevX=P.x,prevZ=P.z;
@@ -125,7 +144,7 @@ function move(dt){
  let a0=support(P.x,P.z,P.y);
  if(s.flying){
   let lift=clamp(s.rise-s.drop+num('Space','KeyE')-num('KeyQ','ControlLeft'),-1,1);
-  let goal=lift?lift*top*.761:b*Math.sin(p)*top;
+  let goal=lift?lift*top*.761:pref.flightPitch?b*Math.sin(p)*top:0;
   if(!lift&&!b&&P.y-a0.floor<1.61)goal=Math.max(goal,Math.min(3.68,(1.62+a0.floor-P.y)*2.61));
   vy+=(goal-vy)*(1-Math.exp(-6.9*dt));
   P.y=Math.max(a0.floor+.16,Math.min(a0.ceiling-1.55,P.y+dt*vy))

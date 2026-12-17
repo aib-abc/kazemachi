@@ -133,7 +133,17 @@ def assemble(work, smoke):
     run(work, JAVA, "-Dfile.encoding=UTF-8", "-cp", BUILD / "lib" / "d8.jar",
         "com.android.tools.r8.D8", "--release", "--lib", PLATFORM, "--min-api", "26",
         "--output", "dex", *classes)
-    with zipfile.ZipFile(work / "base.apk", "a", compression=zipfile.ZIP_STORED) as apk:
+    # A newly linked APK can still be held by a Windows file scanner.
+    # Retry opening the archive only, never appending the same entry twice.
+    for attempt in range(7):
+        try:
+            archive = zipfile.ZipFile(work / "base.apk", "a", compression=zipfile.ZIP_STORED)
+            break
+        except PermissionError:
+            if attempt == 6:
+                raise
+            time.sleep(.12 * 2 ** attempt)
+    with archive as apk:
         apk.write(work / "dex" / "classes.dex", "classes.dex")
         for name, file in files.items():
             apk.write(file, name)

@@ -85,3 +85,44 @@ h2{margin:1px 0 0;font-size:clamp(18px,4.3vh,28px);line-height:1.18;letter-spaci
 @media(orientation:portrait){:root{--unit:.92px}.cards{grid-template-columns:repeat(2,1fr)}.card{height:14vh}.caption{display:none}.card small{font-size:10px}.card b{font-size:16px}#notice{white-space:normal;width:75%;justify-content:center}#pace{left:var(--left);bottom:154px}#weather{position:absolute;top:57px}.skies{grid-template-columns:repeat(3,1fr)}.skies button{height:20vh}#moves{right:7px}#stick{left:9px;bottom:12px}}
 @media(max-height:375px){header small{display:none}.topRight .button{width:32px;height:32px}#notice{top:60px}#panel{padding:12px}#height{bottom:162em;right:8em}}
 
+/* Player controls */
+#panel:has(#configTabs){max-width:630px}
+#configTabs,.keyHelp,.keyRow,#bindPrompt section div,#layoutBar div{display:flex;align-items:center;gap:6px}
+#configTabs{position:sticky;top:0;z-index:2;background:#e8f0ec;border:1px solid #30605418;border-radius:12px;padding:4px}
+#configTabs button,.keyHelp button,#bindPrompt button,#layoutBar button{padding:9px 12px;border-radius:9px;font-weight:600;font-size:13px;white-space:nowrap}
+#configTabs button{flex:1;min-height:36px}
+#configTabs button.active,#bindPrompt button:last-child,#layoutSave{background:#20685e;color:#fff}
+#configTabs #editLayout{background:#ffe9c6;color:#70431e}
+#configBody{padding:7px 1px 0}
+.directionNote,.keyHelp{font-size:12px;color:#4b6669;margin:1px 0 9px}
+.keyHelp{justify-content:space-between}
+.keyHelp button,#bindPrompt button{background:#28546412;color:#245656}
+#keyList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 15px}
+.keyRow{border-top:1px solid #28546417;padding:6px 0;min-width:0}
+.keyRow span{flex:1;font-size:13px}
+.keyRow button{flex:0 0 30%;font-size:13px;background:#fffdf7;color:#225356;border:1px solid #3058632a;box-shadow:0 2px 0 #202f3419;border-radius:8px;line-height:1.1;min-height:35px;overflow-wrap:anywhere}
+.keyRow button.empty{background:transparent;box-shadow:none;color:#487979;border-style:dashed;font-size:17px}
+#bindPrompt{position:fixed;inset:0;display:grid;place-items:center;background:#10293b9c;z-index:8}
+#bindPrompt section{width:min(92%,350px);border-radius:16px;padding:22px;background:#f6f8f2;box-shadow:0 6px 26px #061f3f31;color:var(--ink)}
+#bindPrompt b{font-size:18px}
+#bindPrompt p{line-height:1.6}
+#bindPrompt section div{justify-content:flex-end}
+#bindPrompt button:only-child{color:#285d5a;background:#20485511}
+#safeArea{position:fixed;left:var(--left);top:var(--top);right:var(--right);bottom:var(--bottom);pointer-events:none;visibility:hidden}
+#hud.editing{background:linear-gradient(0deg,#00263651,#00394938);pointer-events:auto;touch-action:none}
+#hud.editing .canMove{outline:1.5px dashed #f2ffdfbc;outline-offset:2px;cursor:grab}
+#hud.editing .canMove.chosenMove{outline:3px solid #ffda81;outline-offset:3px;z-index:5}
+#hud.editing .canMove.badPlace{outline:3px solid #ff615b;outline-offset:2px}
+#hud.editing #atlas,#hud.editing #settings,#hud.editing #weather{opacity:.5}
+#layoutBar{position:fixed;z-index:7;top:calc(var(--top) + 48px);left:50%;transform:translateX(-50%);color:#183d4f;background:#fffdf4f5;border:1px solid #fffdf2;border-radius:14px;padding:10px 13px;box-shadow:0 5px 24px #05203150;text-align:center;max-width:96vw;line-height:1.2;font-size:13px}
+#layoutBar.bottomBar{top:auto;bottom:var(--bottom)}
+#layoutBar div{justify-content:space-between;gap:6px}
+#layoutBar button{padding:9px 10px;background:#23474710}
+#layoutBar #layoutSave{background:#20685e}
+#layoutSave:disabled{opacity:.45}
+#layoutBar input{width:54%;accent-color:#217870;touch-action:none;height:27px}
+#layoutBar small{color:#547074;font-size:11px}
+#layoutBar #layoutStatus.warn{color:#aa3733}
+@media(max-width:562px){#keyList{grid-template-columns:1fr}#configTabs{gap:2px}#configTabs button{padding:7px 4px;font-size:12px}}
+@media(max-height:415px){#configTabs button{min-height:31px;padding:6px 8px}.set,.short{padding:5px 4px}.options button{padding:7px 12px}#layoutBar{padding:7px 9px}#layoutBar button{font-size:12px;padding:8px}#layoutBar small{font-size:10px}}
+

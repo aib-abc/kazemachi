@@ -3,6 +3,7 @@ package town.kazemi.explore;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,6 +13,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -22,6 +24,8 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.util.Locale;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public final class GameActivity extends Activity {
     private FrameLayout root;
@@ -94,6 +98,30 @@ public final class GameActivity extends Activity {
             left, top, right, bottom), null);
     }
 
+    // The offline WebView only loads packaged assets. Expose one fixed preference
+    // value, never arbitrary file paths, keys or JavaScript evaluation.
+    public static final class GamePrefs {
+        private final SharedPreferences prefs;
+
+        GamePrefs(SharedPreferences prefs) { this.prefs = prefs; }
+
+        @JavascriptInterface public String read() {
+            return prefs.getString("controls", "");
+        }
+
+        @JavascriptInterface public boolean write(String json) {
+            if (json == null || json.length() > 16384) return false;
+            try {
+                new JSONObject(json);
+            } catch (JSONException invalid) {
+                return false;
+            }
+            // Called on WebView's bridge thread only on a user change. Persist
+            // before acknowledging so a cold restart immediately after save works.
+            return prefs.edit().putString("controls", json).commit();
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private void openGame() {
         loaded = false;
@@ -107,6 +135,8 @@ public final class GameActivity extends Activity {
         WebSettings settings = browser.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        browser.addJavascriptInterface(
+            new GamePrefs(getSharedPreferences("kazemachi", MODE_PRIVATE)), "KazePreferences");
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
