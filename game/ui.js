@@ -1,0 +1,127 @@
+window.interfaceFor=(s,a)=>{
+const $=id=>document.getElementById(id),$$=q=>[...document.querySelectorAll(q)],clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),D=Math.PI/180;
+const icons={
+ eye:'M3 20V4h18v16z M8 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M5 18c1-6 9-6 10 0m1-12v3m2-1.5h-4',
+ focus:'M4 9V5h5m6 0h5v4m0 6v4h-5m-6 0H4v-4 M7 12q5-7 10 0q-5 7-10 0 M12 11v2',
+ settings:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10 M8 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M6 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+ wing:'M11 20L8 9 2 5q1 7 5 8H4q2 3 5 3m4 4 3-11 6-4q-1 7-5 8h3q-2 3-5 3M12 4v7m-2-5 2-2 2 2',
+ speed:'M3 16l5-5-5-5m6 10 5-5-5-5m6 10 5-5-5-5',
+ storm:'M13 1 4 14h7L9 23l11-14h-7L16 1l-3 0Z M4 8l2-3m12 13-2 3',
+ water:'M14 2C8 10 2 11 5 18c2 5 12 5 14-1 2-5-5-8-5-15ZM8 16q0 3 4 3M3 13q7-4 12 0t7-2',
+ fire:'M9 22C-2 16 9 10 7 6q3 1 3 4 5-4 2-9c7 4 7 9 5 12l3-3q3 9-6 12 3-6-2-9 1 4-2 5-1-2-2-2-1 3 1 6Z',
+ dragon:'M3 6q4 1 7-1L9 2l6 3 4-2-1 4 4 3-4 2-3-2q-6 1-5 5t6 1q-4 1-4-2 0-2 4-1c7 2 3 9-3 9C4 22 1 14 7 9L2 10l4-2ZM14.6 7.3l1.3.4M9 11Q2 12 2 17m5-4q-2 4-1 6m11-8q3 3 6 1',
+ up:'M5 13l7-7 7 7m-14 5 7-7 7 7',down:'M5 6l7 7 7-7m-14 5 7 7 7-7',x:'M5 5l14 14M5 19 19 5',
+ sun:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+ gps:'M12 21Q-1 8 9 4q3-2 6 0 10 4-3 17ZM10 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0'};
+const svg=(id)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(id==='dragon'?1.13:1.59)+'" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[id]+'"/></svg>';
+for(let el of $$('[data-icon]'))el.innerHTML=svg(el.dataset.icon);
+const modes={spring:'落樱',summer:'初夏',dusk:'黄昏',night:'星夜',rain:'细雨'};
+let timer,activeMap,spawn,contact=new Map(),cx=0,cy=0,jid=null,delayed=null,cur=0;
+function hint(text,ms=1850){let el=$('notice');el.textContent=text;el.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('show'),ms)}
+function refresh(){
+ $('place').textContent=s.cfg[s.id][0];$('spot').textContent=s.name||'';
+ $('weather').innerHTML=svg('sun')+modes[s.weather];
+ $('pace').querySelector('strong').textContent=s.pref.speed.toFixed(s.pref.speed===.5?1:s.pref.speed%1?2:1)+'×';
+ $('fly').classList.toggle('on',s.flying);$('fly').title=s.flying?'落地':'起飞';$('height').hidden=!s.flying;
+ $('view').classList.toggle('on',s.pref.view===1);
+ $('view').title=s.pref.view===1?'切换为第三人称':'切换为第一人称';$('view').innerHTML=svg(s.pref.view===1?'focus':'eye')
+}
+const setStick=(x,z)=>{s.joy=[x,z];$('nub').style.transform='translate('+x*98+'%,'+z*98+'%)'};
+function release(){
+ s.keys.clear();contact.clear();setStick(0,0);s.rise=s.drop=0;jid=null;$('stick').classList.remove('on')
+}
+function close(){s.menu='';$('sheet').hidden=true;release()}
+function clean(v){s.hide=v;$('hud').hidden=v;release()}
+function open(name){
+ if(!s.ready)return;release();s.menu=name;$('sheet').hidden=false;
+ $('heading').textContent=({atlas:'选择地图',settings:'漫游设置',weather:'季节与天气'})[name];
+ $('minor').textContent='風見町　/　'+({atlas:'ATLAS',settings:'OPTIONS',weather:'SKY'})[name];
+ let el=$('content');
+ if(name==='atlas'){
+   activeMap=s.id;
+   el.innerHTML='<div class="cards">'+Object.entries(s.cfg).map(([id,[title,sub]],i)=>'<button class="card" data-zone="'+id+'" style="background-image:linear-gradient(0deg,#061e38d9,transparent 72%),url(places/'+id+'.jpg)"><em>0'+(i+1)+'</em><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')+'</div><div class="routes" id="stops"></div>';
+   function select(id){
+    activeMap=id;for(let btn of $$('.card'))btn.classList.toggle('chosen',btn.dataset.zone===id);
+    let t=$('stops');
+    if(id===s.id){
+     t.innerHTML='<div class="caption">地图内传送</div><div class="jump">'+s.spots.map((row,i)=>'<button data-go="'+i+'">'+svg('gps')+row[0]+'</button>').join('')+'</div>';
+     for(let btn of $$('[data-go]'))btn.onclick=()=>a.go(+btn.dataset.go)
+    }else{
+     t.innerHTML='<div class="caption">目的地　'+s.cfg[id][0]+'</div><button class="confirm">前往探索　↗</button>';
+     t.querySelector('button').onclick=()=>a.travel(activeMap)
+    }
+   }
+   for(let btn of $$('.card'))btn.onclick=()=>{let m=btn.dataset.zone;if(m===activeMap&&m!==s.id)a.travel(m);else select(m)};
+   select(s.id)
+ }else if(name==='weather'){
+  el.innerHTML='<div class="skies">'+Object.entries(modes).map(([id,title])=>'<button class="'+id+' '+(id===s.weather?'active':'')+'" data-climate="'+id+'"><i></i><b>'+title+'</b></button>').join('')+'</div>';
+  for(let b of $$('[data-climate]'))b.onclick=()=>{a.setWeather(b.dataset.climate);close();hint(modes[s.weather])}
+ }else{
+  function group(label,key,opts){return '<div class="set"><b>'+label+'</b><div>'+opts.map(([val,n])=>'<button data-pref="'+key+'" data-val="'+val+'" class="'+(s.pref[key]===val?'active':'')+'">'+n+'</button>').join('')+'</div></div>'}
+  el.innerHTML='<div class="options">'+group('移动速度','speed',[[.5,'0.5×'],[1,'1×'],[2,'2×'],[4,'4×'],[8,'8×']])+group('视角','view',[[1,'第一人称'],[3,'第三人称']])+group('镜头距离','radius',[[2.75,'近'],[4.43,'标准'],[5.8,'远']])+group('转向灵敏度','sens',[[.6,'慢'],[1,'标准'],[1.65,'快']])+group('画质','quality',[[0,'流畅'],[1,'均衡'],[2,'精细']])+group('环境声与法术','volume',[[true,'开启'],[false,'静音']])+'<div class="short"><button id="home">回到落脚点</button><button id="manual">操作说明</button></div></div>';
+  for(let b of $$('[data-pref]'))b.onclick=()=>{
+    let key=b.dataset.pref,val=JSON.parse(b.dataset.val);
+    for(let el of $$('[data-pref="'+key+'"]'))el.classList.toggle('active',el===b);
+    s.pref[key]=val;a.save();refresh();if(key==='quality')a.quality(val);if(key==='volume')a.audio?.set(val)
+  };
+  $('home').onclick=()=>{a.restore();close()};
+  $('manual').onclick=()=>{
+    $('heading').textContent='操作说明';el.innerHTML='<div class="guide"><p>左下摇杆移动，拖动画面环视。双指缩放第三人称的镜头距离。</p><p>触碰羽翼起飞，使用上下箭头控制高度，也可以向上看并前进。再次触碰羽翼降落。</p><p>右下分别是焰华、流刃、鸣雷和水龙。点击左上角地名打开地图，点时间图标切换光线和天气。</p><p>点击取景框隐藏按钮。轻触画面恢复。返回键关闭面板。</p><p>键盘　WASD 移动　F 飞行　E / Q 升降　V 人称　1–4 法术　M 地图　H 隐藏界面</p></div>'
+  }
+ }
+}
+function view(){s.pref.view=s.pref.view===3?1:3;refresh();a.save();hint(s.pref.view===1?'第一人称':'第三人称')}
+function pace(){
+ const list=[.5,1,2,4,8];s.pref.speed=list[(list.indexOf(s.pref.speed)+1)%list.length];refresh();a.save();hint((s.flying?'飞行':'移动')+'速度　'+s.pref.speed+'×')
+}
+$('atlas').onclick=()=>open('atlas');$('settings').onclick=()=>open('settings');$('weather').onclick=()=>open('weather');$('view').onclick=view;
+$('close').onclick=close;$('clear').onclick=()=>clean(true);$('sheet').onclick=e=>{if(e.target===$('sheet'))close()};$('fly').onclick=a.toggleFlight;$('pace').onclick=pace;
+let arts=['fire','water','storm','dragon'];
+for(let kind of arts){$(kind).onpointerdown=e=>{e.preventDefault();a.cast(kind)};$(kind).onclick=e=>{if(e.detail===0)a.cast(kind)}}
+for(let key of ['up','down']){
+ let b=$(key),prop=key==='up'?'rise':'drop';b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);s[prop]=1};b.onpointerup=b.onlostpointercapture=b.onpointercancel=()=>s[prop]=0
+}
+function stickPos(e){
+ let rad=$('stick').offsetWidth*.325,x=e.clientX-cx,z=e.clientY-cy,L=Math.max(rad,Math.hypot(x,z));setStick(x/L,z/L)
+}
+const stick=$('stick');
+stick.onpointerdown=e=>{
+ if(jid!==null)return;jid=e.pointerId;let r=stick.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;
+ stick.classList.add('on');stick.setPointerCapture(jid);stickPos(e)
+};
+stick.onpointermove=e=>{if(jid===e.pointerId)stickPos(e)};
+stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=e=>{if(jid===e.pointerId){jid=null;setStick(0,0);stick.classList.remove('on')}};
+const cv=$('game');
+cv.onpointerdown=e=>{if(!s.ready)return;cv.setPointerCapture(e.pointerId);contact.set(e.pointerId,{x:e.clientX,y:e.clientY,length:0})};
+cv.onpointermove=e=>{
+ let p=contact.get(e.pointerId);if(!p)return;let dx=e.clientX-p.x,dy=e.clientY-p.y;p.length+=Math.hypot(dx,dy);
+ if(contact.size===2){
+  const other=[...contact.values()].find(v=>v!==p);
+  let f=Math.max(15,Math.hypot(p.x-other.x,p.y-other.y))/Math.max(15,Math.hypot(e.clientX-other.x,e.clientY-other.y));s.pref.radius=clamp(s.pref.radius*f,1.45,9)
+ }else {
+  let m=1.893*s.pref.sens/innerHeight;
+  s.yaw-=dx*m;s.pitch=clamp(s.pitch+dy*m,-1.42,1.359)
+ }
+ p.x=e.clientX;p.y=e.clientY
+};
+cv.onpointerup=cv.onlostpointercapture=cv.onpointercancel=e=>{let p=contact.get(e.pointerId);if(p&&s.hide&&p.length<7)clean(false);contact.delete(e.pointerId)};
+cv.onwheel=e=>{s.pref.radius=clamp(s.pref.radius*Math.exp(e.deltaY*.0012),1.45,9)};
+window.oncontextmenu=e=>e.preventDefault();
+addEventListener('pointerdown',()=>a.audio?.unlock(),true);
+function back(e){if(s.menu){close();e.preventDefault()}else if(s.hide){clean(false);e.preventDefault()}}
+addEventListener('kaze:back',back);
+addEventListener('keydown',e=>{
+ if(!s.ready||e.ctrlKey||e.altKey)return;
+ if(e.code==='Escape'){back(e);return}
+ if(e.code==='KeyM'&&!e.repeat){s.menu?close():open('atlas');return}if(s.menu)return;
+ a.audio?.unlock();s.keys.add(e.code);if(e.repeat)return;
+ if(e.code==='KeyF')a.toggleFlight();if(e.code==='KeyV')view();if(e.code==='KeyH')clean(!s.hide);if(e.code==='KeyT')open('weather');
+ if(e.code==='KeyR')a.restore();if(e.code==='KeyB')pace();
+ if(/^Digit[1234]$/.test(e.code))a.cast(arts[+e.key-1])
+});
+addEventListener('keyup',e=>s.keys.delete(e.code));addEventListener('blur',release);
+function pulse(kind,ms){const btn=$(kind);btn.classList.add('cool');setTimeout(()=>btn.classList.remove('cool'),ms)}
+const needle=$('needle');
+function tick(){if(!s.hide)needle.setAttribute('transform','rotate('+(-s.yaw/D)+' 27 27)')}
+return {tick,open,close,refresh,release,clean,hint,pulse}
+};

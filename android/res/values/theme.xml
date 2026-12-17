@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">风见町</string>
+    <style name="KazemiTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#101B2E</item>
+        <item name="android:colorAccent">#FFE1B6</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+    </style>
+    <color name="clear">#00000000</color>
+</resources>

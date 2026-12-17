@@ -1,0 +1,11 @@
+* text=auto
+game/** -text
+game/plates.js -diff linguist-generated=true
+game/runtime.js -diff linguist-vendored=true
+*.glb binary
+*.jpg binary
+*.png binary
+*.py text eol=lf
+*.cjs text eol=lf
+*.java text eol=lf
+*.md text eol=lf

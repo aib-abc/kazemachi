@@ -1,0 +1,38 @@
+# Local signing and machine-specific configuration
+.local-signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pass
+*.pem
+*.key
+*.dpapi
+*.idsig
+.env
+.env.*
+local.properties
+
+# Packaged outputs are distributed through GitHub Releases.
+/android/build/
+*.apk
+*.aab
+*.mp4
+/*.html
+*.partial
+*.h264
+*.f32
+/安卓实测/*.html
+
+# Keep only the portable tools. The three original import scripts rely on sibling projects.
+/tools/*
+!/tools/*.py
+!/tools/desktop.cjs
+__pycache__/
+*.pyc
+node_modules/
+.venv/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

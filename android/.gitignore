@@ -1,0 +1,8 @@
+/build/
+/.local-signing/
+*.p12
+*.jks
+*.keystore
+*.pass
+*.idsig
+__pycache__/
