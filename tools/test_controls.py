@@ -58,7 +58,7 @@ with sync_playwright() as pw:
  run('K.joy=[0,0];K.api.go(0);K.frozen=false')
  print('Camera, independent axes and joystick inversion OK')
  key('p');tap('[data-tab=keys]');snap('keys')
- assert g.locator('.keyRow').count()==19
+ assert g.locator('.keyRow').count()==22
  tap('[data-bind=forward][data-slot="0"]')
  run("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Unidentified',key:'k'}))")
  assert run("K.pref.bindings.forward[0]==='KeyK'")

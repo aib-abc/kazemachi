@@ -3,6 +3,7 @@ game/** -text
 game/plates.js -diff linguist-generated=true
 game/runtime.js -diff linguist-vendored=true
 *.glb binary
+game/realms/* binary
 *.jpg binary
 *.png binary
 *.py text eol=lf

@@ -51,6 +51,9 @@ window.atmosphere=function(scene,renderer,camera){
    skyU.night.value=N;skyU.evening.value=E;skyU.rain.value=R;
    let col=N?0x26375a:R?0x98b7c4:E?0xffb19a:0xb3dcfa;
    scene.fog.color.setHex(col);scene.fog.density=N?.009:R?.0122:.00745;
+   dome.scale.setScalar(camera.far*.93/437);
+   if(region?.fog!=null)scene.fog.density=region.fog*(R?1.4:1);
+   if(region?.skyColor!=null)scene.fog.color.setHex(region.skyColor);
    skyU.sun.value.set(N?-4:E?6:-10,N?16:E?7.7:18,-15.5).normalize();
    sun.intensity=N?.74:R?.989:E?3.93:3.11;
    sun.color.setHex(N?0x9bbcff:E?0xff9b5c:R?0xe1f1ff:0xffe9bd);

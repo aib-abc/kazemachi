@@ -18,6 +18,8 @@
 | --- | --- |
 | 角色与模型 | `game/A77_Toon.glb`、`game/A77_LOD1.glb` 及其涉及的角色设计、原画、造型、动作和内嵌贴图。项目的 MIT 许可不覆盖这些素材。 |
 | 场景与美术 | 四谷场景参考实拍照片，并沿用《坂道来信》和[《風の通り道》](https://yotsuya-steps-kaze26.exact-iris-9634.chatgpt.site/)的部分内容。相关文件包括 `game/suga.js`、`game/fronts.js`、`game/finish.js` 和 `game/cloud.jpg`。既有代码和素材不因整合到本项目而获得新的授权。 |
+| 扩展地图 | `game/realms/wall-*.bin` 来自随项目提供的《希干希纳区》《墙内一日》《麦风里》和《风起环城》三维导出，`game/realms/ain-*.bin` 来自 Aincrad 的四组场景导出。相关模型、场景设计、原作元素和渲染图的权利归相应权利人，项目作者未对这些素材授予 MIT 或商用许可。 |
+| 既有程序 | `game/walls.js` 部分加载、地形及路线逻辑改编自所提供的 Windward Citadel 项目，源文件署名 aib-abc，采用 MIT 许可。 |
 | 纹理与展示内容 | `game/plates.js` 内嵌的纹理数据、`game/places/` 中的预览图、`icon.png`、`安卓实测/` 下的截图和演示视频均不随代码按 MIT 授权。其所含第三方作品的权利归各自权利人。 |
 | 运行库 | `game/runtime.js` 包含 Three.js 和 GLTFLoader。其许可和版权声明见 [Three.js 许可证](game/THREE-LICENSE.txt)，再分发时请保留。 |
 

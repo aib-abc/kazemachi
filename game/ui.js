@@ -1,6 +1,8 @@
 window.interfaceFor=(s,a)=>{
 const $=id=>document.getElementById(id),$$=q=>[...document.querySelectorAll(q)],clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),D=Math.PI/180;
 const icons={
+ book:'M12 6C9 3 4 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15 M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1',
+ duel:'M3 3l5 1 11 12-3 3L4 8z M13 19l6-6m-2 4 4 4M3 21l8-9m-6 1 6 6m2-11 4-4 4-1-1 5-4 4',
  eye:'M3 20V4h18v16z M8 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M5 18c1-6 9-6 10 0m1-12v3m2-1.5h-4',
  focus:'M4 9V5h5m6 0h5v4m0 6v4h-5m-6 0H4v-4 M7 12q5-7 10 0q-5 7-10 0 M12 11v2',
  settings:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10 M8 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M6 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
@@ -32,16 +34,22 @@ const setStick=(x,z)=>{s.joy=[x,z];$('nub').style.transform='translate('+x*98+'%
 function release(){
  keys.release();contact.clear();setStick(0,0);s.rise=s.drop=0;jid=null;$('stick').classList.remove('on')
 }
-function close(){keys.cancel();s.menu='';$('sheet').hidden=true;release()}
+function close(){keys.cancel();$('panel').removeAttribute('data-page');s.menu='';$('sheet').hidden=true;release()}
 function clean(v){s.hide=v;$('hud').hidden=v;release();if(!v)layout.resized()}
 function open(name){
- if(!s.ready)return;keys.cancel();release();s.menu=name;$('sheet').hidden=false;
- $('heading').textContent=({atlas:'选择地图',settings:'漫游设置',weather:'季节与天气'})[name];
- $('minor').textContent='風見町　/　'+({atlas:'ATLAS',settings:'OPTIONS',weather:'SKY'})[name];
+ if(!s.ready)return;
+ if(s.duel?.active&&['atlas','weather'].includes(name)){hint('对战期间由房主同步场景');return}
+ if(s.duel?.waiting&&name==='atlas'){hint('请先取消房间');return}
+ if(s.hide)clean(false);
+ keys.cancel();release();$('panel').dataset.page=name;s.menu=name;$('sheet').hidden=false;
+ $('heading').textContent=({mode:'游戏模式',book:'魔法书',atlas:'选择地图',settings:'漫游设置',weather:'季节与天气'})[name];
+ $('minor').textContent='風見町　/　'+({mode:'DUEL',book:'GRIMOIRE',atlas:'ATLAS',settings:'OPTIONS',weather:'SKY'})[name];
  let el=$('content');el.scrollTop=0;
+ if(name==='mode'){s.duel.panel(el);return}
+ if(name==='book'){s.spells.panel(el);return}
  if(name==='atlas'){
    activeMap=s.id;
-   el.innerHTML='<div class="cards">'+Object.entries(s.cfg).map(([id,[title,sub]],i)=>'<button class="card" data-zone="'+id+'" style="background-image:linear-gradient(0deg,#061e38d9,transparent 72%),url(places/'+id+'.jpg)"><em>0'+(i+1)+'</em><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')+'</div><div class="routes" id="stops"></div>';
+   el.innerHTML='<div class="atlasTabs"><button data-start="0">风见町</button><button data-start="6">希干希纳区</button><button data-start="10">艾恩葛朗特</button></div><div class="cards">'+Object.entries(s.cfg).map(([id,[title,sub]],i)=>'<button class="card" data-zone="'+id+'" style="background-image:linear-gradient(0deg,#061e38d9,transparent 72%),url(places/'+id+'.jpg)"><em>'+String(i+1).padStart(2,'0')+'</em><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')+'</div><div class="routes" id="stops"></div>';
    function select(id){
     activeMap=id;for(let btn of $$('.card'))btn.classList.toggle('chosen',btn.dataset.zone===id);
     let t=$('stops');
@@ -54,7 +62,16 @@ function open(name){
     }
    }
    for(let btn of $$('.card'))btn.onclick=()=>{let m=btn.dataset.zone;if(m===activeMap&&m!==s.id)a.travel(m);else select(m)};
-   select(s.id)
+   function groupFor(i){return i<6?0:i<10?6:10}
+   function showRegion(n){
+     el.querySelector('.cards').classList.toggle('fourMaps',n!==0);
+     const filtered=Object.keys(s.cfg).filter((id,i)=>groupFor(i)===n);
+     for(let b of $$('[data-start]'))b.classList.toggle('current',+b.dataset.start===n);
+     for(let b of $$('.card'))b.hidden=!filtered.includes(b.dataset.zone);
+     select(filtered.includes(s.id)?s.id:filtered[0]);el.scrollTop=0
+   }
+   for(let b of $$('[data-start]'))b.onclick=()=>showRegion(+b.dataset.start);
+   showRegion(groupFor(Object.keys(s.cfg).indexOf(s.id)))
  }else if(name==='weather'){
   el.innerHTML='<div class="skies">'+Object.entries(modes).map(([id,title])=>'<button class="'+id+' '+(id===s.weather?'active':'')+'" data-climate="'+id+'"><i></i><b>'+title+'</b></button>').join('')+'</div>';
   for(let b of $$('[data-climate]'))b.onclick=()=>{a.setWeather(b.dataset.climate);close();hint(modes[s.weather])}
@@ -67,7 +84,7 @@ function open(name){
    for(let b of $$('[data-tab]'))b.classList.toggle('active',b.dataset.tab===id);
    if(id==='keys'){keys.render(body);return}
    if(id==='guide'){
-    body.innerHTML='<div class="guide"><p>摇杆移动，拖动画面环视，双指缩放跟随距离。到「方向」可分别反转镜头和摇杆。到「触屏布局」可拖动按键并缩放，支持左右手互换。</p><p>点羽翼起飞，用箭头控制高度。启用跟随视线时，向上看并前进也可以爬升。再点羽翼降落。</p><p>四种魔法分别是焰华、流刃、鸣雷和水龙。点地名传送，点天气按钮切换天气。点取景框隐藏界面，轻触空白处恢复。</p><p>'+keys.guide()+'</p></div>';return
+    body.innerHTML='<div class="guide"><p>摇杆移动，拖动画面环视，双指缩放跟随距离。到「方向」可分别反转镜头和摇杆。到「触屏布局」可拖动按键并缩放，支持左右手互换。</p><p>点羽翼起飞，用箭头控制高度。启用跟随视线时，向上看并前进也可以爬升。再点羽翼降落。</p><p>点右上角魔法书更换技能，底部组名切换技能组。点双剑进入练习或局域网对战。点地名传送，点天气按钮切换天气。点取景框隐藏界面，轻触空白处恢复。</p><p>'+keys.guide()+'</p></div>';return
    }
    const axes=[[false,'正常'],[true,'反转']];
    if(id==='directions'){
@@ -90,14 +107,16 @@ function open(name){
      s.pref[key]=val;a.save();refresh();explain();if(key==='quality')a.quality(val);if(key==='volume')a.audio?.set(val)
    }
   }
-  $('editLayout').onclick=layout.start;for(let b of $$('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
+  $('editLayout').onclick=()=>{if(s.duel?.active){hint("请退出对战后调整布局");return}layout.start()};for(let b of $$('[data-tab]'))b.onclick=()=>tab(b.dataset.tab);
   tab('general')
  }
 }
 function view(){s.pref.view=s.pref.view===3?1:3;refresh();a.save();hint(s.pref.view===1?'第一人称':'第三人称')}
 function pace(){
+ if(s.duel?.active){hint("对战采用统一速度");return}
  const list=[.5,1,2,4,8];s.pref.speed=list[(list.indexOf(s.pref.speed)+1)%list.length];refresh();a.save();hint((s.flying?'飞行':'移动')+'速度　'+s.pref.speed+'×')
 }
+$('mode').onclick=()=>open('mode');$('book').onclick=()=>open('book');$('deck').onclick=()=>s.spells.cycle();
 $('atlas').onclick=()=>open('atlas');$('settings').onclick=()=>open('settings');$('weather').onclick=()=>open('weather');$('view').onclick=view;
 $('close').onclick=close;$('clear').onclick=()=>clean(true);$('sheet').onclick=e=>{if(e.target===$('sheet'))close()};$('fly').onclick=a.toggleFlight;$('pace').onclick=pace;
 let arts=['fire','water','storm','dragon'];
@@ -138,10 +157,11 @@ function back(e){
  if(s.menu){close();e.preventDefault()}else if(s.hide){clean(false);e.preventDefault()}
 }
 addEventListener('kaze:back',back);
-const commands={close,pace,view,fly:()=>a.toggleFlight(),clean:()=>clean(!s.hide),home:()=>a.restore()};
-for(let id of ['atlas','settings','weather'])commands[id]=()=>open(id);
+const commands={close,cycle:()=>s.spells.cycle(),pace,view,fly:()=>a.toggleFlight(),clean:()=>clean(!s.hide),home:()=>a.restore()};
+for(let id of ['atlas','settings','weather','book','mode'])commands[id]=()=>open(id);
 for(let id of arts)commands[id]=()=>a.cast(id);
 addEventListener('keydown',e=>{
+ if(e.target.closest?.('input')&&e.target.type!=='range'&&e.key!=='Escape')return;
  if(keys.codeOf(e)==='Escape'){if(!e.repeat)back(e);return}
  keys.down(e,commands)
 });
@@ -149,5 +169,5 @@ addEventListener('keyup',keys.up);addEventListener('blur',release);
 function pulse(kind,ms){const btn=$(kind);btn.classList.add('cool');setTimeout(()=>btn.classList.remove('cool'),ms)}
 const needle=$('needle');
 function tick(){if(!s.hide)needle.setAttribute('transform','rotate('+(-s.yaw/D)+' 27 27)')}
-return {tick,open,close,refresh,release,clean,hint,pulse}
+return {tick,open,close,refresh,release,clean,hint,pulse,svg}
 };

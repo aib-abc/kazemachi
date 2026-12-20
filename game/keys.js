@@ -9,7 +9,8 @@ window.kazeKeys=function(s,api){
   ['fly','飞行 / 落地','KeyF'],['rise','上升','KeyE','Space'],['drop','下降','KeyQ','ControlLeft'],
   ['view','切换人称','KeyV'],['atlas','地图','KeyM'],['weather','天气','KeyT'],
   ['clean','隐藏界面','KeyH'],['home','回到落脚点','KeyR'],['settings','设置','KeyP'],
-  ['fire','焰华','Digit1'],['water','流刃','Digit2'],['storm','鸣雷','Digit3'],['dragon','苍澜水龙','Digit4']
+  ['fire','法术 Ⅰ','Digit1'],['water','法术 Ⅱ','Digit2'],['storm','法术 Ⅲ','Digit3'],['dragon','法术 Ⅳ','Digit4'],
+  ['cycle','切换技能组','KeyG'],['book','魔法书','KeyL'],['mode','游戏模式','KeyU']
  ];
  const defaults=()=>Object.fromEntries(actions.map(([id,name,key,alt])=>[id,[key,alt||'']]));
  const label=Object.fromEntries(actions.map(([id,name])=>[id,name]));
@@ -45,6 +46,14 @@ window.kazeKeys=function(s,api){
     if(!supported(c)||seen.has(c))return false;
     seen.add(c);return true
    }))
+ }
+ // Upgrade 1.1 bindings without reclaiming any keys already chosen by the player.
+ if(s.pref.bindings&&typeof s.pref.bindings==='object'&&!Array.isArray(s.pref.bindings)){
+   const taken=new Set(Object.values(s.pref.bindings).flat());
+   for(const [id,,key] of actions.slice(-3))if(!s.pref.bindings[id]){
+     const code=[key,...'GULYIOJKNZXCV'.split('').map(v=>'Key'+v),'Digit9','Digit8','Digit7'].find(v=>!taken.has(v));
+     s.pref.bindings[id]=[code,''];taken.add(code)
+   }
  }
  if(!valid(s.pref.bindings))s.pref.bindings=defaults();
  function index(){
@@ -131,7 +140,7 @@ window.kazeKeys=function(s,api){
    const action=lookup.get(c);
    if(!action||e.ctrlKey&&!c.startsWith('Control'))return;
    if(s.menu){
-    if(!e.repeat&&['settings','atlas','weather'].includes(action.id)&&action.id===s.menu){e.preventDefault();commands.close()}
+    if(!e.repeat&&['settings','atlas','weather','mode','book'].includes(action.id)&&action.id===s.menu){e.preventDefault();commands.close()}
     return
    }
    e.preventDefault();
@@ -146,7 +155,7 @@ window.kazeKeys=function(s,api){
  }
  const key=id=>display(s.pref.bindings[id][0]);
  function guide(){
-  return '键盘　'+['forward','left','back','right'].map(key).join(' ')+' 移动　'+key('fly')+' 飞行　'+key('rise')+' / '+key('drop')+' 升降　'+key('view')+' 人称　'+['fire','water','storm','dragon'].map(key).join(' ')+' 法术　'+key('atlas')+' 地图　'+key('clean')+' 隐藏界面　'+key('settings')+' 设置'
+  return '键盘　'+['forward','left','back','right'].map(key).join(' ')+' 移动　'+key('fly')+' 飞行　'+key('rise')+' / '+key('drop')+' 升降　'+key('view')+' 人称　'+['fire','water','storm','dragon'].map(key).join(' ')+' 法术　'+key('atlas')+' 地图　'+key('clean')+' 隐藏界面　'+key('settings')+' 设置　'+key('cycle')+' 换组　'+key('book')+' 魔法书　'+key('mode')+' 对战'
  }
  return {down,up,release,cancel,render,back,guide,codeOf}
 };

@@ -5,6 +5,7 @@ from ctypes import wintypes
 import hashlib
 from pathlib import Path
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -171,7 +172,8 @@ def assemble(work, smoke):
         for name, source in files.items():
             if apk.getinfo(name).compress_type != zipfile.ZIP_STORED or apk.read(name) != source.read_bytes():
                 raise RuntimeError(f"Non-identical or compressed asset: {name}")
-    if "package: name='" + APP + "'" not in log or "uses-permission:" in log:
+    permissions = re.findall(r"uses-permission[^:]*: name='([^']+)'", log)
+    if "package: name='" + APP + "'" not in log or permissions != ["android.permission.INTERNET"]:
         raise RuntimeError("Unexpected package or manifest permissions")
     log += f"ZIP verification passed. {len(files)} uncompressed assets matched the source files.\n"
     log += "SHA-256 " + hashlib.sha256(apk_path.read_bytes()).hexdigest() + "\n"

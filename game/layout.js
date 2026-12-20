@@ -46,7 +46,7 @@ window.kazeLayout=function(s,api,ui){
  }
  function validate(){
     const regions={...rect};
-    for(let id of ['atlas','weather','settings']){
+    for(let id of ['atlas','weather','settings','mode','book','deck']){
       const r=$(id).getBoundingClientRect();
       regions[id]={x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height}
     }

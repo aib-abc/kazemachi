@@ -30,6 +30,7 @@ import org.json.JSONObject;
 public final class GameActivity extends Activity {
     private FrameLayout root;
     private WebView browser;
+    private RoomLink roomLink;
     private boolean loaded;
     private long lastBack;
     private Toast exitHint;
@@ -135,6 +136,8 @@ public final class GameActivity extends Activity {
         WebSettings settings = browser.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        roomLink = new RoomLink(browser);
+        browser.addJavascriptInterface(roomLink, "KazeLAN");
         browser.addJavascriptInterface(
             new GamePrefs(getSharedPreferences("kazemachi", MODE_PRIVATE)), "KazePreferences");
         settings.setAllowContentAccess(false);
@@ -175,6 +178,7 @@ public final class GameActivity extends Activity {
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (view == browser) {
+                    releaseRoom();
                     loaded = false;
                     root.removeView(view);
                     browser = null;
@@ -254,7 +258,15 @@ public final class GameActivity extends Activity {
         super.onPause();
     }
 
+    private void releaseRoom() {
+        if (roomLink != null) {
+            roomLink.destroy();
+            roomLink = null;
+        }
+    }
+
     @Override protected void onDestroy() {
+        releaseRoom();
         if (exitHint != null) exitHint.cancel();
         if (browser != null) {
             loaded = false;

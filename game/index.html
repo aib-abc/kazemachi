@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#123748"><title>风见町</title>
-<link rel="stylesheet" href="style.css"></head><body>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="arena.css"></head><body>
 <canvas id="game"></canvas>
 <div id="hud">
   <div class="topLeft"><button id="atlas"><span class="rose"><svg viewBox="0 0 54 54"><circle class="ring" cx="27" cy="27" r="24"/><path d="M27 0v6m0 42v6M0 27h6m42 0h6"/><g id="needle"><path fill="#fda660" d="M27 7l-6 19 6-3 6 3Z"/><path fill="#fefff2" d="M27 45l-6-17 6 3 6-3Z"/></g></svg></span><span class="location"><b id="place">四谷坂道</b><small id="spot">石阶上口</small></span><i>⌄</i></button><button id="weather" class="pill">晴</button></div>
-  <div class="topRight"><button id="view" data-icon="eye" aria-label="切换人称"></button><button id="clear" data-icon="focus" aria-label="隐藏界面"></button><button id="settings" data-icon="settings" aria-label="设置"></button></div>
+  <div class="topRight"><button id="book" data-icon="book" aria-label="魔法书"></button><button id="mode" aria-label="游戏模式" data-icon="duel"></button><button id="view" data-icon="eye" aria-label="切换人称"></button><button id="clear" data-icon="focus" aria-label="隐藏界面"></button><button id="settings" data-icon="settings" aria-label="设置"></button></div>
   <div id="stick"><div class="rim"><i></i><i></i><i></i><i></i><b id="nub"></b></div></div>
   <button id="pace" class="pill"><span data-icon="speed"></span><strong>1.0×</strong></button>
   <div id="moves"><div id="height"><button id="up" data-icon="up" aria-label="上升"></button><button id="down" data-icon="down" aria-label="下降"></button></div>
@@ -14,10 +14,12 @@
    <button class="spell" id="water" data-icon="water" aria-label="流刃"></button>
    <button class="spell" id="storm" data-icon="storm" aria-label="鸣雷"></button>
   </div>
+  <button id="deck" class="pill" aria-label="切换技能组"></button>
+  <div id="battleHud" hidden></div><div id="aim" hidden></div><div id="signal" hidden></div><div id="enemyTag" hidden></div>
   <div id="notice" aria-live="polite"></div>
 </div>
 <div id="sheet" hidden><section id="panel">
 <header><div><small id="minor">KAZEMI　 /　 ATLAS</small><h2 id="heading">选择地图</h2></div><button id="close" data-icon="x" aria-label="关闭"></button></header>
 <div id="content"></div></section></div>
 <div id="loader"><div><em>風</em><h1>风见町</h1><div id="loadingText">正在载入四谷的街景</div><i></i></div></div>
-<script src="plates.js"></script><script src="runtime.js"></script><script src="land.js"></script><script src="fronts.js"></script><script src="pigment.js"></script><script src="home.js"></script><script src="suga.js"></script><script src="horizon.js"></script><script src="details.js"></script><script src="wards.js"></script><script src="nature.js"></script><script src="sky.js"></script><script src="finish.js"></script><script src="magic.js"></script><script src="sounds.js"></script><script src="keys.js"></script><script src="layout.js"></script><script src="ui.js"></script><script src="play.js"></script></body></html>
+<script src="plates.js"></script><script src="runtime.js"></script><script src="land.js"></script><script src="fronts.js"></script><script src="pigment.js"></script><script src="home.js"></script><script src="suga.js"></script><script src="horizon.js"></script><script src="details.js"></script><script src="wards.js"></script><script src="nature.js"></script><script src="sky.js"></script><script src="finish.js"></script><script src="magic.js"></script><script src="sounds.js"></script><script src="realms.js"></script><script src="walls.js"></script><script src="ain.js"></script><script src="grimoire.js"></script><script src="tides.js"></script><script src="duel.js"></script><script src="keys.js"></script><script src="layout.js"></script><script src="ui.js"></script><script src="play.js"></script></body></html>
