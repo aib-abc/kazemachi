@@ -1,0 +1,73 @@
+"""Gameplay checks for mounts, swept collision, fire, pursuit and independent audio."""
+from qa import *
+
+with sync_playwright() as pw:
+    b=boot(pw)
+    h=load(b,'origin','&pixel=1',900,480)
+    errors=[]
+    h.on('pageerror',lambda e:errors.append(e.stack))
+    h.set_default_timeout(10000)
+    h.evaluate("""K.frozen=true;window.advance=n=>{
+      for(let j=0;j<n;j++){K.t+=.03;K.api.move(.03);K.duel.tick(.03);K.spells.tick(.03);K.api.camera()}
+      K.api.step(.01)
+    };window.hasBurst=id=>!!K.api.scene.getObjectByName('burst-'+id)""")
+    def run(n):h.evaluate('advance(%s)'%n)
+    def shot(name):h.screenshot(path='tools/'+name+'.jpg',quality=90)
+    h.tap('#storm');run(11)
+    assert h.evaluate('K.riders.driving')
+    assert h.evaluate("K.riders.pilots[0].id==='pilot'")
+    h.evaluate('K.yaw+=.72;K.pitch=-.53');run(7)
+    assert h.evaluate('K.riders.pilots[0].d.x>.72')
+    run(14)
+    assert h.evaluate("!K.riders.driving && hasBurst('water')")
+    print('OK steering and automatic impact')
+    h.tap('#deck');h.tap('#deck');h.tap('#water');run(20)
+    assert h.evaluate('K.riders.riding && K.flying')
+    h.evaluate("K.keys.add('KeyW');K.keys.add('Space');K.pitch=-.09;advance(12);K.keys.clear()")
+    assert h.evaluate("K.pos.y>4")
+    shot('mount')
+    h.tap('#engage');run(2)
+    assert h.evaluate('!K.riders.riding')
+    h.tap('#deck');h.tap('#deck')
+    pos=h.evaluate('K.pos.toArray()')
+    h.tap('#storm');run(65)
+    assert h.evaluate("K.id==='origin' && !K.riders.shots.size && !K.duel.active")
+    print('OK riding and no self-transfer')
+    for zone in ['gate','day','wheat','citadel']:
+        clickmap(h,zone)
+        h.evaluate('K.api.go(1)');run(2)
+        assert h.evaluate('K.area.guns.length===72 && K.riders.near===0')
+        h.tap('#engage');run(2)
+        assert h.evaluate('K.riders.stations[0]===0')
+        h.tap('#engage');run(3)
+        assert h.evaluate("hasBurst('muzzle') && K.riders.shots.size===1")
+        run(9)
+        for i in range(45):
+            run(3)
+            if h.evaluate('!K.riders.shots.size'):break
+        assert h.evaluate("hasBurst('fire') && hasBurst('burn')"),zone
+        run(11)
+        if zone=='gate':shot('cannon')
+        h.tap('#standDown');run(2)
+        assert h.evaluate('!K.riders.driving')
+        print('OK',zone,'cannon and roof fire')
+    clickmap(h,'origin')
+    h.tap('#mode');h.tap('#solo');h.wait_for_function('K.duel.active');run(106)
+    h.evaluate('K.api.toggleFlight();K.pos.y+=12;K.pos.z+=24')
+    d=h.evaluate("K.duel.players[1].p.distanceTo(K.pos)")
+    run(65)
+    assert h.evaluate("K.duel.players[1].fly && K.duel.players[1].p.y>4")
+    assert h.evaluate("K.duel.players[1].p.distanceTo(K.pos)")<d
+    h.tap('#mode');h.tap('#exitMatch')
+    print('OK aerial pursuit')
+    h.tap('#settings');h.tap('[data-pref=volume][data-val=false]')
+    assert h.evaluate('!K.pref.volume && K.pref.spellVolume')
+    h.tap('[data-pref=volume][data-val=true]');h.tap('[data-pref=spellVolume][data-val=false]')
+    assert h.evaluate('K.pref.volume && !K.pref.spellVolume')
+    h.tap('#authors')
+    for name in ['2youg1','norio','CC BY 4.0']:assert name in h.locator('#configBody').inner_text()
+    h.tap('#close')
+    print('OK independent audio and credits')
+    assert not errors,errors
+    b.close()
+server.shutdown()

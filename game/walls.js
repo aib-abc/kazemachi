@@ -2,7 +2,8 @@
 window.wallWorld=async function(id,k,s){
 'use strict';
 const {sin,cos,atan2,hypot,PI,min,max,abs}=Math, clamp=(x,a,b)=>max(a,min(x,b));
-const scene=k.root,V=THREE.Vector3,things=[],moving=[],materials=new Map(),spots=[];
+const scene=k.root,V=THREE.Vector3,things=[],moving=[],materials=new Map(),spots=[],houses=[],guns=[];
+let carriage;
 const expanded=id==='citadel',farm=expanded||id==='wheat';
 function surface(name){
  if(materials.has(name))return materials.get(name);
@@ -31,6 +32,80 @@ const destinations=[
  ['南麓梯田','从村镇上空看南方教堂的穹顶。',[-24,-248,39],[-80,-366,41],1],
  ['西岭古道','从金色麦田望向拱渠与山城。',[-248,16,35],[-394,40,48],1]
 ];
+// Each of the six exported meshes packs twelve copies of the same painted
+// carriage. Split the first copy at the source's geometry boundaries and
+// instance its deck, swivel and barrel separately across both circular tracks.
+function mountGuns(){
+ const T=THREE,base=[],swivel=[],pipes=[],count=72;
+ function add(list,geometry,material){
+   const mesh=new T.InstancedMesh(geometry,material,count);
+   mesh.userData.cannon=true;mesh.receiveShadow=true;mesh.castShadow=true;
+   scene.add(mesh);list.push(mesh)
+ }
+ function part(list,g,material,first,end){
+   const geom=new T.BufferGeometry(),c=g.attributes.color,index=[];
+   const v=g.attributes.position.array.slice(first*3,end*3);
+   geom.setAttribute('position',new T.BufferAttribute(v,3));
+   geom.setAttribute('color',new T.BufferAttribute(c.array.slice(first*4,end*4),4,c.normalized));
+   const ix=g.index.array;
+   for(let i=0;i<ix.length/12;i+=3){
+     if(ix[i]>=first&&ix[i]<end)index.push(ix[i]-first,ix[i+1]-first,ix[i+2]-first)
+   }
+   geom.setIndex(index);geom.applyMatrix4(carriage.matrix);geom.translate(-7.4,-50.36,214.5);
+   if(list===pipes){
+     // Remove the fixed upward tilt baked into the original mesh.
+     geom.translate(0,-1.55,0);geom.rotateX(Math.atan(.115))
+   }
+   add(list,geom,material)
+ }
+ for(const [g,m] of carriage.parts){
+   if(g.attributes.position.count===104*12){
+     part(base,g,m,0,56);part(swivel,g,m,56,104)
+   }else if(g.attributes.position.count===664*12){
+     part(base,g,m,0,328);part(swivel,g,m,328,384);part(pipes,g,m,384,664)
+   }
+   g.dispose()
+ }
+ carriage=null;
+ // Raise the mount above the parapet. Copper bands mark the moving assembly.
+ const profile=[[.9,.92],[.92,1.01],[.87,1.08],[.76,1.1],[.74,1.18],[.67,1.2],
+  [.63,1.72],[.75,1.76],[.75,1.86],[.83,1.9],[.83,2.07],[.76,2.07]];
+ const collar=new T.LatheGeometry(profile.map(v=>new T.Vector2(...v)),20);
+ const paint=[];
+ for(let i=0;i<collar.attributes.position.count;i++){
+   let j=i%profile.length;
+   paint.push(...([3,4,7,8].includes(j)?[.72,.37,.085]:[.072,.089,.117]))
+ }
+ collar.setAttribute('color',new T.Float32BufferAttribute(paint,3));
+ add(base,collar,surface('锻铁'));
+ const mat=new T.Matrix4(),tip=new V(),target=new V();
+ const set=(arr,i)=>{for(const o of arr){o.setMatrixAt(i,mat);o.instanceMatrix.needsUpdate=true}};
+ for(let i=0;i<count;i++){
+   // Same order and placement on every city map and both LAN peers.
+   const n=(Math.floor(i/2)+2)%36,j=i%2,angle=-n*PI/18;
+   const x=(j?-7.4:7.4)+4*sin(n*7),r=j?219.5:214.5;
+   const pos=new V(x*cos(angle)-r*sin(angle),50.36,-x*sin(angle)-r*cos(angle));
+   mat.makeRotationY(angle+j*PI).setPosition(pos);set(base,i);
+   // Pick a nearby visible roof in the inner district as the initial aim point.
+   const preferred=pos.clone().multiplyScalar(.42);preferred.y=7;
+   let best=Infinity;
+   for(const box of houses){
+     const p=box.getCenter(tip),score=p.distanceToSquared(preferred);
+     if(score<best){best=score;target.copy(p);target.y=box.max.y-2}
+   }
+   const yaw=atan2(target.x-pos.x,pos.z-target.z),run=hypot(target.x-pos.x,target.z-pos.z);
+   const pitch=Math.atan2(target.y-pos.y-2.7+5.5*(run/67)**2,run);
+   function aim(yaw,pitch,recoil=0){
+     const slide=.32*clamp(recoil,0,1),pivot=tip.set(pos.x,pos.y+2.7,pos.z);
+     mat.makeRotationY(PI-yaw).setPosition(pos.x,pos.y+1.15,pos.z);set(swivel,i);
+     mat.makeRotationFromEuler(new T.Euler(-pitch,PI-yaw,0,'YXZ')).setPosition(pivot);
+     const e=mat.elements;
+     e[12]-=slide*e[8];e[13]-=slide*e[9];e[14]-=slide*e[10];set(pipes,i);
+     return new V(0,0,2.61).applyMatrix4(mat)
+   }
+   guns.push({pos,yaw,pitch,aim});aim(yaw,pitch)
+ }
+}
 function importModel(buf,distant){
  const dv=new DataView(buf),size=dv.getUint32(12,true),start=28+size;
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,size)));
@@ -65,18 +140,24 @@ function importModel(buf,distant){
  }
  for(const [key,nodes] of groups){
    const mesh=doc.meshes[key],bounds=new THREE.Box3();
+   const cart=nodes[0][1].startsWith('壁上炮车');
+   if(cart&&nodes[0][1]!=='壁上炮车 01')continue;
    const parts=mesh.primitives.map(p=>{
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',accessor(p.attributes.POSITION));g.setAttribute('color',accessor(p.attributes.COLOR_0));
     g.setIndex(accessor(p.indices));g.computeBoundingBox();g.computeBoundingSphere();bounds.union(g.boundingBox);
     return [g,surface(doc.materials[p.material].name)];
    });
+   if(cart){carriage={parts,matrix:nodes[0][0]};continue}
    const batches=new Map();
    for(const [matrix,name] of nodes){
     const box=bounds.clone().applyMatrix4(matrix),p=box.getCenter(new V());
     if(/^(街屋|东街 \d|西街 \d)/.test(name)){
       const a=box.min,b=box.max;
       if(b.x-a.x>1.3&&b.z-a.z>1.3)k.block(p.x,p.z,b.x-a.x-1.26,b.z-a.z-1.26,a.y,b.y-.2);
+      houses.push(box);
+    }else if(/^(钟楼|山坡村舍|[东西]翼宿舍|主堂|西塔|麦坊 · 人字山墙|农庄 · 悬臂粮仓|风车 · 石塔|东岸船坞 · 修船木棚|西港 · (候船廊|后巷|钟铃仓)|水磨 · (石砌|粮仓))/.test(name)){
+      houses.push(box)
     }
     let range=0;
     if(/坡地林带|行道树/.test(name)) range=225;
@@ -133,12 +214,17 @@ async function unpack(label,outer=false){
 }
 await unpack(farm?'wheat':id);
 if(expanded)await unpack('outer',true);
+if(carriage)mountGuns();
 const route={gate:[0,1],day:[3,5,0],wheat:[8,6,7,2,4,9],citadel:[10,11,12,13,14,15,16,17]}[id];
 spots.unshift(...route.map(i=>{
  let [name,,[x,y,h],[x2,y2,h2],fly]=destinations[i];
  return [name,x,-y,atan2(x2-x,y2-y)*180/PI,atan2(h2-h,hypot(x2-x,y2-y))*180/PI,fly?h-1.58:level(x,y),!!fly]
 }));
 if(id==='wheat')spots.unshift(['风车山坡',-23,-291,-14,-4,10,true]);
+if(guns.length){
+ const {pos,yaw}=guns[0],x=pos.x-1.64*cos(yaw)-1.32*sin(yaw),z=pos.z-1.64*sin(yaw)+1.32*cos(yaw);
+ spots.splice(1,0,['城墙炮位',x,z,yaw*180/PI+.28*180/PI,-6,pos.y,false])
+}
 function update(dt,t){
  for(const [o,tracks]of moving)for(const [key,curve]of tracks){
    const target=key==='rotation'?o.quaternion:key==='translation'?o.position:o.scale;
@@ -150,6 +236,6 @@ function update(dt,t){
  }
 }
 const arena={gate:[0,.05,-110,0,16],day:[57,.05,-46,90,13],wheat:[-32,5.2,-300,90,14],citadel:[0,50.36,-217,90,14]}[id];
-return {spots,ground:(x,z)=>level(x,-z),arena,noBatch:true,update,
+return {spots,ground:(x,z)=>level(x,-z),arena,guns,houses,noBatch:true,update,
  far:expanded?2600:1320,fog:expanded?.00096:.00185};
 };

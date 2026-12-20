@@ -140,6 +140,28 @@ function synthSpell(ctx,name){
   }
   return finish(.068,.485,.153)
 }
+function artillery(ctx,impact){
+  const {tone,wind,finish,rand}=studio(ctx,impact?2.3:1.62,impact?3919:3920);
+  if(impact){
+    // Rolling low blast followed by scattered wood and masonry impacts.
+    tone(0,.55,136,51,.34,0,.169,.003);
+    wind(0,1.95,43,1233,.18,3.45,-.11,.24,.012,.63);
+    wind(.012,.46,860,5310,.29,1.41,.19,-.31,.004,.081);
+    for(let i=0;i<36;i++){
+      const t=.081+rand()**2*1.42,p=rand()*1.7-.85;
+      wind(t,.056+rand()*.096,287,2200+rand()*3100,.21,.49/(1+t),p,p,.002,.041);
+      tone(t,.107,228+rand()*320,112,.041/(1+t),p,.022,.002)
+    }
+  }else{
+    // A short muzzle crack with a descending pressure wave and wall reflections.
+    wind(0,.14,733,6130,.19,2.92,0,.09,.002,.038);
+    tone(.006,.47,171,56,.44,0,.113,.005);
+    wind(.006,.82,48,932,.28,4.16,-.04,.06,.009,.231);
+    wind(.139,.94,70,826,.43,1.61,-.48,.41,.017,.357);
+    wind(.318,1.15,45,596,.51,.94,.43,-.57,.032,.463)
+  }
+  return finish(.084,.55,.179)
+}
 function foot(ctx,soft,wet,variant){
   const {tone,wind,drops,finish}=studio(ctx,.371,73+variant*1739);
   const s=variant?-.11:.11;
@@ -225,11 +247,12 @@ function body(ctx){
   return finish(.006,.043,.24)
 }
 window.kazeSound=function kazeSound(){
- const rnd=randomSource(3137),cache=new Map(),loops=[],voices=new Set();
- let ctx=null,master,limiter,ambient,filter,canPlay=false,halted=false,volume=1,mutedTimer=0;
+ const rnd=randomSource(3137),cache=new Map(),loops=[],voices=new Map();
+ let ctx=null,master,limiter,ambient,filter,sceneBus,spellBus,canPlay=false,halted=false,volume=1,spellVolume=1,mutedTimer=0;
  let map='steps',weather='spring',clock=0,nextBird=1.85,nextBug=3.4,nextBell=13.2,footTimer=.05,side=0,lastWalk=false;
  let smoothedSpeed=0,lastBlend=-1,lastFly=false,duck=0;
  const generators={
+   cannon:()=>artillery(ctx,false),blast:()=>artillery(ctx,true),
    fire:()=>synthSpell(ctx,'fire'),water:()=>synthSpell(ctx,'water'),
    dragon:()=>synthSpell(ctx,'dragon'),storm:()=>synthSpell(ctx,'storm'),bell:()=>body(ctx)
  };
@@ -269,14 +292,18 @@ window.kazeSound=function kazeSound(){
  function apply(){
     if(!ctx)return;
     clearTimeout(mutedTimer);
-    const live=!!(volume&&canPlay&&!halted);
+    const live=!!((volume||spellVolume)&&canPlay&&!halted);
+    target(sceneBus.gain,volume,.012);target(spellBus.gain,spellVolume,.012);
+    // Muting one channel should end its active cues without cutting off the other.
+    for(const [src,bus] of voices)if(!live||!(bus===spellBus?spellVolume:volume)){
+      try{src.stop(ctx.currentTime+.061)}catch(e){}
+    }
     if(live){
       if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
-      target(master.gain,volume,.071);mix(lastFly,true)
+      target(master.gain,1,.071);mix(lastFly,true)
     }else{
       target(master.gain,0,.012);
-      for(const src of voices)try{src.stop(ctx.currentTime+.061)}catch(e){}
-      mutedTimer=setTimeout(()=>{if((halted||!volume)&&ctx.state==='running')ctx.suspend().catch(()=>{})},95)
+      mutedTimer=setTimeout(()=>{if((halted||!(volume||spellVolume))&&ctx.state==='running')ctx.suspend().catch(()=>{})},95)
     }
  }
  function init(){
@@ -285,14 +312,17 @@ window.kazeSound=function kazeSound(){
    try{ctx=new Audio({latencyHint:'interactive'})}catch(e){return}
    master=ctx.createGain();master.gain.value=0;
    ambient=ctx.createGain();
+   sceneBus=ctx.createGain();sceneBus.gain.value=volume;
+   spellBus=ctx.createGain();spellBus.gain.value=spellVolume;
    filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=44;filter.Q.value=.61;
    limiter=ctx.createDynamicsCompressor();
    limiter.threshold.value=-11;limiter.knee.value=7;limiter.ratio.value=3.6;
    limiter.attack.value=.006;limiter.release.value=.207;
-   ambient.connect(filter);filter.connect(limiter);limiter.connect(master);master.connect(ctx.destination);
+   ambient.connect(sceneBus);sceneBus.connect(filter);spellBus.connect(filter);
+   filter.connect(limiter);limiter.connect(master);master.connect(ctx.destination);
    // Warm each layer independently. A map change before warm-up will be picked
    // up by mix() as soon as its loop has been created.
-   let queue=[0,2,1,3,'fire','water','dragon','storm'];
+   let queue=[0,2,1,3,'fire','water','dragon','storm','cannon','blast'];
    function warm(){
      const key=queue.shift();
      if(typeof key==='number'){toneBed(key);mix(lastFly,true)}
@@ -304,14 +334,16 @@ window.kazeSound=function kazeSound(){
  function unlock(){
    if(canPlay&&ctx&&ctx.state==='running')return;
    canPlay=true;
-   if(!ctx&&volume)init();
+   if(!ctx&&(volume||spellVolume))init();
    apply()
  }
- function set(on){
-   const value=typeof on==='number'?clamp(on):on?1:0;
-   if(value===volume)return;
-   volume=value;
-   if(volume&&!ctx&&canPlay)init();
+ function set(on,spells=on){
+   const level=v=>typeof v==='number'?clamp(v):v?1:0;
+   const env=level(on),fx=level(spells);
+   if(env===volume&&fx===spellVolume)return;
+   volume=env;spellVolume=fx;
+   if(!spellVolume)duck=0;
+   if((volume||spellVolume)&&!ctx&&canPlay)init();
    apply()
  }
  function state(mapId,sky){
@@ -323,20 +355,21 @@ window.kazeSound=function kazeSound(){
    }
    mix(lastFly,true)
  }
- function play(clip,gain=1,pan=0,rate=1){
-   if(!ctx||!volume||halted||voices.size>=12)return;
+ function play(clip,gain=1,pan=0,rate=1,bus=sceneBus){
+   if(!ctx||!(bus===spellBus?spellVolume:volume)||halted||voices.size>=12)return;
    const s=ctx.createBufferSource(),amp=ctx.createGain(),loc=ctx.createStereoPanner?.();
    s.buffer=clip;s.playbackRate.value=rate;amp.gain.value=gain;
    s.connect(amp);
-   if(loc){loc.pan.value=pan;amp.connect(loc);loc.connect(filter)}else amp.connect(filter);
-   voices.add(s);
+   if(loc){loc.pan.value=pan;amp.connect(loc);loc.connect(bus)}else amp.connect(bus);
+   voices.set(s,bus);
    s.onended=()=>{voices.delete(s);s.disconnect();amp.disconnect();loc?.disconnect()};
    s.start()
  }
  function update(dt,speed,flying){
-   if(!ctx||!canPlay||!volume||halted||!(dt>0))return;
+   if(!ctx||!canPlay||!(volume||spellVolume)||halted||!(dt>0))return;
    const delta=min(.25,dt),v=max(0,Number(speed)||0);
    clock+=delta;smoothedSpeed+=(min(30,v)-smoothedSpeed)*(1-exp(-7.5*delta));
+   if(!volume)return;
    mix(!!flying);
    const walk=!flying&&v>.12,wet=weather==='rain',night=weather==='night';
    if(walk){
@@ -371,9 +404,9 @@ window.kazeSound=function kazeSound(){
    }
  }
  function cast(kind){
-   if(!canPlay||!ctx||halted||!volume||!['fire','water','dragon','storm'].includes(kind))return;
+   if(!canPlay||!ctx||halted||!spellVolume||!['fire','water','dragon','storm','cannon','blast'].includes(kind))return;
    const v=buffer(kind,generators[kind]);
-   play(v,kind==='dragon'?.99:.92);
+   play(v,kind==='dragon'?.99:.92,0,1,spellBus);
    duck=max(duck,clock+v.duration-.41);
    mix(lastFly,true)
  }

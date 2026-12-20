@@ -1,16 +1,18 @@
 window.kazeGrimoire=function(s,a){
  const $=id=>document.getElementById(id),V=THREE.Vector3;
- const presets=[['fire','water','storm','dragon'],['tsunami','portal','exile','blink'],['ice','meteor','shield','heal']];
- const slots=presets[0],names=['元素','潮汐','星霜'];
+ const presets=[['fire','water','pilot','dragon'],['tsunami','portal','exile','blink'],['shield','ride','pilot','heal']];
+ const slots=['fire','water','storm','dragon'],names=['元素','潮汐','御龙'];
  const data={
  // title, effect, damage, cooldown, reach, speed, hit radius, icon
  fire:['焰华','迅速发射火球',17,1.55,30,32,2,'fire'],
  water:['流刃','切开前方的水刃',13,1.15,28,34,2.3,'water'],
+ pilot:['御水龙','拖动操控龙头，碰撞或再次按键引爆',43,9.5,155,12,1.67,'dragon'],
+ ride:['乘龙行','召唤坐骑自由飞行，羽翼或下龙键解骑',0,2.5,0,0,0,'M2 8l6 3 4-8 4 8 6-3-4 9H6zM3 20q4-3 9 0t9 0'],
  storm:['鸣雷','短延迟落雷',22,3.3,34,54,2.45,'storm'],
  dragon:['苍澜水龙','水龙穿过战场',32,6.8,42,19,4.6,'dragon'],
  tsunami:['沧海啸','宽阔巨浪，波峰高达七米',36,8.5,39,17,11,'M2 17q3-1 5-7t9-5q4 1 5 6-8-5-9 3t10 3M2 20q5-4 10 0t10-1'],
  portal:['回归阵','首次留下印记，再施法返回。漫游时可跨图',0,1.1,0,0,0,'M12 2a7 10 0 1 1-.1 0M12 5a4 7 0 1 0 .1 0M2 20h20'],
- exile:['异域转移','命中放逐 5 秒。漫游时随机跨图',12,10,35,30,2.8,'M4 5h16L4 19h16L4 5M2 12h4m12 0h4'],
+ exile:['异域转移','直线发射，命中才会转移对手',12,10,51,30,1.32,'M4 5h16L4 19h16L4 5M2 12h4m12 0h4'],
  blink:['闪现','沿视线跃迁至多八米',0,3.5,0,0,0,'M4 3l9 9-9 9m8-18 9 9-9 9'],
  ice:['霜棘','冰晶命中后减速 3 秒',16,4,32,22,2.9,'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3'],
  meteor:['星陨','唤来一束灼热流星',28,5.5,33,17,3.6,'M20 3L6 9a6 6 0 1 0 8 9zM16 8l-5 6M8 13a2 2 0 1 0 .1 0'],
@@ -21,12 +23,13 @@ window.kazeGrimoire=function(s,a){
  const valid=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(info,id);
  let book=presets.map((row,i)=>{
    const r=s.pref.book?.[i];
+   if(!s.pref.riderBook&&[0,2].includes(i)&&r?.join?.(',')===(i===0?'fire,water,storm,dragon':'ice,meteor,shield,heal'))return row.slice();
    return Array.isArray(r)&&r.length===4&&r.every(valid)&&new Set(r).size===4?r:row.slice()
  }),page=[0,1,2].includes(s.pref.deck)?s.pref.deck:0,selected=0;
  let anchor=null,marker=null,cool={};
  function glyph(id){
    let path=info[id].path;
-   return slots.includes(id)?a.ui.svg(id):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>'
+   return slots.includes(path)?a.ui.svg(path):'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>'
  }
  function draw(save=false){
    $('deck').innerHTML='↻　'+names[page]+'　'+(page+1)+'/3';
@@ -34,7 +37,7 @@ window.kazeGrimoire=function(s,a){
      const id=book[page][i],el=$(slot);el.dataset.art=id;
      el.setAttribute('aria-label',info[id].title);el.title=info[id].title;el.innerHTML=glyph(id)+'<small hidden></small>'
    });
-   if(save){s.pref.book=book;s.pref.deck=page;a.save()}
+   if(save){s.pref.riderBook=true;s.pref.book=book;s.pref.deck=page;a.save()}
    counters()
  }
  function counters(){
@@ -77,6 +80,7 @@ window.kazeGrimoire=function(s,a){
    return to
  }
  async function free(id,d){
+   if(['pilot','ride','exile'].includes(id)){s.riders.start(0,id,s.pos,d);return}
    show(id,s.pos,d);
    if(id==='portal'){
      if(!anchor){
@@ -87,19 +91,17 @@ window.kazeGrimoire=function(s,a){
        if(back.map!==s.id&&!await a.travel(back.map))return;
        a.place(back.pos,back.yaw,back.fly);a.fx.cast('portal',s.pos,dir())
      }
-   }else if(id==='exile'){
-     let ids=Object.keys(s.cfg).filter(x=>x!==s.id);
-     if(!await a.travel(ids[Math.floor(Math.random()*ids.length)]))return;
-     a.go(Math.floor(Math.random()*s.spots.length));a.ui.hint('转移至 '+s.cfg[s.id][0]+' · '+s.name)
    }else if(id==='blink')a.place(blink(s.pos,d,s.flying),s.yaw,s.flying)
  }
  function use(slot){
    const id=book[page][slots.indexOf(slot)];
+   if(s.riders.driving||s.riders.riding&&id==='ride'){s.riders.interact();return false}
    if(!valid(id)||cool[id]>s.t||s.duel.locked)return false;
+   if(s.riders.riding&&['blink','portal'].includes(id)){a.ui.hint('请先下龙再位移');return false}
    if(s.duel.active){if(!s.duel.cast(id,dir()))return false}
    else free(id,dir());
    s.lastSpell[id]=performance.now();cool[id]=s.t+(s.duel.active?info[id].cd:Math.min(1.5,info[id].cd*.46));counters();return true
  }
  draw();
- return {use,show,info,valid,blink,cycle,panel,tick(dt){counters();a.fx.update(dt)},reset(){marker?.();marker=anchor=null;cool={};a.fx.clear();a.magic.clear();counters()}}
+ return {use,show,info,valid,blink,cycle,panel,tick(dt){counters();a.fx.update(dt)},reset(){s.riders.clear();marker?.();marker=anchor=null;cool={};a.fx.clear();a.magic.clear();counters()}}
 };

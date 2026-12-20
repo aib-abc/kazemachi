@@ -17,6 +17,8 @@ function loadPrefs(read){
  return false
 }
 if(!loadPrefs(()=>store?.read()))loadPrefs(()=>localStorage.getItem('kaze.prefs'));
+// In 2.0 a single switch controlled both buses. Preserve a previously muted game.
+if(typeof pref.spellVolume!=='boolean')pref.spellVolume=!!pref.volume;
 function save(){
  const data=JSON.stringify(pref);
  try{
@@ -75,7 +77,7 @@ function dispose(k){
 }
 const idle=()=>new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));
 async function travel(id,spot=0){
- if(!Object.prototype.hasOwnProperty.call(cfg,id))id='steps';busy=true;s.ready=false;ui.close();ui.release();magic.clear();api.fx?.clear();
+ if(!Object.prototype.hasOwnProperty.call(cfg,id))id='steps';busy=true;s.ready=false;ui.close();ui.release();s.riders.clear();magic.clear();api.fx?.clear();
  const loading=$('loader');loading.hidden=false;$('loadingText').textContent='正在前往 '+cfg[id][0];
  await idle();
  if(!environment||id!==s.id){
@@ -98,6 +100,7 @@ async function travel(id,spot=0){
  await idle();busy=false;step(1/60);loading.hidden=true;s.ready=true;s.revision=(s.revision||0)+1;return true;
 }
 function go(i){
+ s.riders.clear();
  const row=s.spots[i]||s.spots[0];let [label,x,z,yaw,pitch,y,f]=row;
  casting=0;s.place=i;s.name=label;s.yaw=yaw*rad;s.pitch=pitch*rad;
  P.set(x,typeof y==='number'?y:area.ground(x,z,0),z);
@@ -133,7 +136,8 @@ function advance(dx,dz){
  }
 }
 function toggleFlight(){
- if(s.menu||busy||s.duel?.locked)return;
+ if(s.menu||busy||s.duel?.locked||s.riders.driving)return;
+ if(s.riders.riding){s.riders.interact();return}
  s.flying=!s.flying;vy=s.flying?2.72:0;
  if(s.flying)P.y=Math.min(P.y+.19,support(P.x,P.z,P.y).ceiling-1.55);
  ui.refresh();ui.hint(s.flying?(pref.flightPitch?'飞行　·　向上看可爬升，箭头控制高度':'平飞　·　使用箭头控制高度'):'步行　·　自动降落')
@@ -142,9 +146,9 @@ const movement=new V(),vel=new V(),target=new V(),point=new V();
 function move(dt){
  let k=s.keys,num=(a,b)=>+(k.has(a)||k.has(b));
  let a=(pref.stickX?-1:1)*s.joy[0]+num('KeyD','ArrowRight')-num('KeyA','ArrowLeft'),b=(pref.stickY?1:-1)*s.joy[1]+num('KeyW','ArrowUp')-num('KeyS','ArrowDown');
- if(s.duel?.locked){a=0;b=0}
+ if(s.duel?.locked||s.riders.driving){a=0;b=0;vel.setScalar(0)}
  let mag=Math.max(1,Math.hypot(a,b));a/=mag;b/=mag;
- const yaw=s.yaw,p=s.pitch,fy=s.flying&&pref.flightPitch?Math.cos(p):1,top=s.duel?.active?s.duel.speed()*(s.flying?1.28:1)*(k.has('ShiftLeft')?1.13:1):pref.speed*(s.flying?6.5:1.43)*(k.has('ShiftLeft')?1.68:1);
+ const yaw=s.yaw,p=s.pitch,fy=s.flying&&pref.flightPitch?Math.cos(p):1,top=s.riders.riding?(s.duel.active?s.duel.speed()*2.75:Math.min(55,pref.speed*13)):s.duel?.active?s.duel.speed()*(s.flying?1.28:1)*(k.has('ShiftLeft')?1.13:1):pref.speed*(s.flying?6.5:1.43)*(k.has('ShiftLeft')?1.68:1);
  movement.set(b*Math.sin(yaw)*fy+a*Math.cos(yaw),0,-b*Math.cos(yaw)*fy+a*Math.sin(yaw)).multiplyScalar(top);
  vel.lerp(movement,1-Math.exp(-15*dt));if(vel.lengthSq()<.00018)vel.setScalar(0);
  const prevX=P.x,prevZ=P.z;
@@ -152,9 +156,9 @@ function move(dt){
  for(let i=0;i<count;i++)advance(vel.x*dt/count,vel.z*dt/count);
  let a0=support(P.x,P.z,P.y);
  if(s.flying){
-  let lift=s.duel?.locked?0:clamp(s.rise-s.drop+num('Space','KeyE')-num('KeyQ','ControlLeft'),-1,1);
+  let lift=s.duel?.locked||s.riders.driving?0:clamp(s.rise-s.drop+num('Space','KeyE')-num('KeyQ','ControlLeft'),-1,1);
   let goal=lift?lift*top*.761:pref.flightPitch?b*Math.sin(p)*top:0;
-  if(!lift&&!b&&P.y-a0.floor<1.61)goal=Math.max(goal,Math.min(3.68,(1.62+a0.floor-P.y)*2.61));
+  if(!s.riders.driving&&!lift&&!b&&P.y-a0.floor<1.61)goal=Math.max(goal,Math.min(3.68,(1.62+a0.floor-P.y)*2.61));
   vy+=(goal-vy)*(1-Math.exp(-6.9*dt));
   P.y=Math.max(a0.floor+.16,Math.min(a0.ceiling-1.55,P.y+dt*vy))
  }else{
@@ -162,12 +166,13 @@ function move(dt){
   else{vy=0;P.y=Math.max(a0.floor-.029,P.y+(a0.floor-P.y)*(1-Math.exp(-32*dt)))}
  }
  speed=Math.hypot(P.x-prevX,P.z-prevZ)/Math.max(.001,dt);
- let next=s.flying?'Flight':speed>.079?speed>2.04?'Run':'Walk':'Idle';
+ let next=s.riders.riding?'Idle':s.flying?'Flight':speed>.079?speed>2.04?'Run':'Walk':'Idle';
  let angle=speed>.091?Math.atan2(vel.x,vel.z):facing;
  if(s.flying||casting>.04||pref.view===1)angle=pi-yaw;
  facing+=Math.atan2(Math.sin(angle-facing),Math.cos(angle-facing))*(1-Math.exp(-14*dt));
  hero.rotation.y=facing;hero.position.copy(P); hero.visible=pref.avatar&&pref.view===3;
  if(s.flying)hero.position.y+=.04*Math.sin(s.t*2.19);
+ if(s.riders.riding)hero.position.y-=.32;
  shade.position.set(P.x,a0.floor+.031,P.z);shade.rotation.x=s.id==='steps'&&Math.abs(P.x)<2.09&&P.z<0&&P.z>-16.8&&(-P.z)%6<4.8?-pi/2-Math.atan(.53125):-pi/2;shade.material.opacity=Math.max(0,.695-(P.y-a0.floor)*.251);shade.visible=hero.visible&&shade.material.opacity>.001;
  if(avatar){
    for(let [key,act] of Object.entries(avatar.acts)){
@@ -175,6 +180,18 @@ function move(dt){
     act.timeScale=key==='Walk'?clamp(speed/.92,.5,1.88):key==='Run'?clamp(speed/2.66,.75,2.04):1;
    }
    avatar.mix.update(dt);anim=next;
+   if(s.riders.riding){
+    // Bend the hips and knees in model space while keeping the torso upright.
+    for(const side of ['L','R']){
+      const leg=avatar.mesh.getObjectByName('Thigh'+side),shin=avatar.mesh.getObjectByName('Shin'+side);
+      if(!leg||!shin)continue;
+      for(const [bone,angle] of [[leg,-.94],[shin,1.31]]){
+        const basis=bone.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(hero.quaternion);
+        const axis=new V(1,0,0).applyQuaternion(basis);
+        bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,angle))
+      }
+    }
+   }
    if(casting>0&&avatar.arm&&!s.flying){
     let m=avatar.arm;hero.updateMatrixWorld(true);
     const shoulder=m.getWorldPosition(new V()),tip=m.children[0]?.getWorldPosition(new V());
@@ -186,24 +203,32 @@ function move(dt){
  casting=Math.max(0,casting-dt);audio?.update(dt,speed,s.flying);s.speed=speed
 }
 function camera(){
- const {yaw,pitch}=s;dir.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+ if(s.riders.camera(cam))return;
+ const {yaw}=s,pitch=s.riders.riding&&pref.view===3?clamp(s.pitch-.32,-1.28,.21):s.pitch;dir.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
  let fp=pref.view===1;target.copy(P);target.y+=fp?1.557:s.duel.active?1.83:1.467;
- if(!fp&&s.duel.active){
+ if(!fp&&(s.duel.active||s.riders.riding)){
    // Leave a clear line from the crosshair to the opposing mage.
-   const shift=Math.min(.72,pref.radius*.21);
+   const shift=s.riders.riding?1.08:Math.min(.72,pref.radius*.21);
    const x=P.x+Math.cos(yaw)*shift,z=P.z+Math.sin(yaw)*shift;
    if(!support(x,z,target.y,.1,true).wall){target.x=x;target.z=z}
  }
  if(fp){cam.position.copy(target);cam.position.y+=Math.min(.019,speed*.012)*Math.sin(s.t*11)*(s.flying?0:1)}
  else{
-  let length=pref.radius;
-  for(let d=.22;d<=pref.radius;d+=.117){
+  let length=s.riders.riding?Math.max(7.4,pref.radius):pref.radius;
+  for(let d=.22;d<=length;d+=.117){
     point.copy(target).addScaledVector(dir,-d);
     let test=support(point.x,point.z,point.y,.075,true);
     if(test.wall||point.y<test.floor+.15){length=Math.max(.165,d-.165);break}
   }
   distance=length<distance?length:Math.min(length,distance+.14); 
-  cam.position.copy(target).addScaledVector(dir,-distance);if(distance<1.02)hero.visible=false
+  cam.position.copy(target).addScaledVector(dir,-distance);if(distance<1.02)hero.visible=false;
+  if(s.riders.riding&&distance>4){
+    const offset=point.copy(cam.position).addScaledVector(new V(Math.cos(yaw),0,Math.sin(yaw)),distance*.54);
+    offset.y+=1.6;
+    if(!support(offset.x,offset.z,offset.y,.1,true).wall){
+      cam.position.copy(offset);cam.lookAt(target);cam.updateMatrixWorld();return
+    }
+  }
  }
  cam.rotation.set(pitch,-yaw,0,'YXZ');cam.updateMatrixWorld();
 }
@@ -217,8 +242,8 @@ function place(pos,yaw=s.yaw,fly=false){
  far.draw(P.x,P.z,cam);renderer.shadowMap.needsUpdate=true
 }
 function step(dt){
- s.t+=dt;move(dt);camera();far.draw(P.x,P.z,cam);area.update?.(dt,s.t);sky.update(s.t,P);
- s.duel.tick(dt);s.spells.tick(dt);magic.update(dt);ui.tick();renderer.info.reset();render(pref.quality>0)
+ s.t+=dt;move(dt);s.duel.tick(dt);camera();far.draw(P.x,P.z,cam);area.update?.(dt,s.t);sky.update(s.t,P);
+ s.spells.tick(dt);magic.update(dt);ui.tick();renderer.info.reset();render(pref.quality>0)
 }
 let last=0;
 function loop(ms){
@@ -233,16 +258,16 @@ const api={move,camera,place,travel,go,cast,toggleFlight,save,setWeather,resize,
 s.api=api;
 const ui=window.interfaceFor(s,api);api.ui=ui;api.fx=makeTides(scene,s);
 s.spells=kazeGrimoire(s,api);
-s.duel=kazeDuel(s,api);
+s.duel=kazeDuel(s,api);s.riders=kazeRiders(s,api);
 document.addEventListener('visibilitychange',()=>freeze(document.hidden));
 addEventListener('kaze:pause',()=>freeze(true));addEventListener('kaze:resume',()=>freeze(false));
-audio?.set(pref.volume);
+audio?.set(pref.volume,pref.spellVolume);
 await Promise.all([model(),document.fonts.ready,window.paintReady]);
 await travel(query.get('map')||'steps',Number(query.get('spot')||0));
 if(query.has('first'))pref.view=1;
 if(query.has('weather'))setWeather(query.get('weather'));
 if(query.has('clean'))ui.clean(true);
-ui.hint('点地名切换地图 · 右上角魔法书与对战',5100);
+ui.hint('右上角魔法书 · 第三组可骑乘和操控水龙',4400);
 requestAnimationFrame(loop)
 }catch(e){error(e)}
 })();

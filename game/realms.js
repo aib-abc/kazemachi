@@ -29,6 +29,9 @@ window.kazeZones={
   castle:['浮游城','艾恩葛朗特 · 云上诸层','summer'],
   origin:['起始之镇','艾恩葛朗特 · 转移门广场','summer'],
   cabin:['湖畔木屋','艾恩葛朗特 · 杉林与船坞','dusk'],
-  labyrinth:['迷宫区','艾恩葛朗特 · 青焰大厅','night']
+  labyrinth:['迷宫区','艾恩葛朗特 · 青焰大厅','night'],
+  ame:['青時雨','新宿御苑 · 2youg1','rain'],
+  koenji:['高圆寺站 2026','中央线 · norio','dusk'],
+  future:['高圆寺站 2126','百年之后 · norio','summer']
 };
-window.kazeZoneBuild=(id,k,s)=>['gate','day','wheat','citadel'].includes(id)?wallWorld(id,k,s):ainWorld(id,k,s);
+window.kazeZoneBuild=(id,k,s)=>id==='ame'?ameWorld(k,s):['koenji','future'].includes(id)?stationWorld(id,k,s):['gate','day','wheat','citadel'].includes(id)?wallWorld(id,k,s):ainWorld(id,k,s);

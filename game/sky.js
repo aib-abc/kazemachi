@@ -102,6 +102,7 @@ window.atmosphere=function(scene,renderer,camera){
   if(lines.visible){
    for(let i=0;i<nRain;i++){
     let x=wrap(i*3.517+t*1.58,pos.x,22),y=wrap(i*4.745-t*(11+i%3),pos.y+3,13),z=wrap(i*7.594,pos.z,22);
+    if(hint.shelter?.(x,y,z))y=-1000;
     coords.setXYZ(i*2,x,y,z);coords.setXYZ(i*2+1,x-.043,y+.32,z+.006)
    }coords.needsUpdate=true
   }

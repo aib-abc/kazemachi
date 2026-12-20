@@ -1,9 +1,10 @@
 // The host simulates both combatants. Clients submit movement and cast intent.
 // HP, displacement, debuffs, round time and the outcome all come from the host.
 window.kazeDuel=function(s,a){
+ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
  const T=THREE,V=T.Vector3,$=id=>document.getElementById(id),lan=window.KazeLAN,magic=s.spells;
  const hud=$('battleHud'),signal=$('signal'),aim=$('aim'),tag=$('enemyTag');
- const D={active:false,waiting:false,online:false,locked:false,players:[],speed:()=>self()?.slow>0?1.82:3.8};
+ const D={get local(){return side},active:false,waiting:false,online:false,locked:false,players:[],speed:()=>self()?.slow>0?1.82:3.8};
  const arenas={steps:[0,0,-30,0,14],garden:[8,0,26,0,12],lake:[0,0,29.6,90,13],city:[0,24.134,0,90,13],town:[0,0,7.64,90,12],coast:[32,.92,-20.36,90,11]};
  const stage=new T.Group();a.scene.add(stage);stage.visible=false;
  const ring=new T.Mesh(new T.RingGeometry(.48,.55,48),new T.MeshBasicMaterial({color:0xff5736,side:T.DoubleSide}));
@@ -96,23 +97,44 @@ window.kazeDuel=function(s,a){
    send({k:'warp',i,pos:pos.toArray(),yaw,fly,seq:p.seq})
  }
  function exile(i){
-   const p=players[i],choices=s.spots.filter(r=>players.every(v=>Math.hypot(r[1]-v.p.x,r[2]-v.p.z)>12));
+   const p=players[i],choices=s.spots.filter(r=>players.every(v=>Math.hypot(r[1]-v.p.x,r[2]-v.p.z)>15)&&Math.abs((r[5]||0)-p.p.y)<42&&Math.hypot(r[1]-p.p.x,r[2]-p.p.z)<83);
+   s.riders.cancel(i);
    let [name,x,z,angle,,y,fly]=(choices.length?choices:s.spots)[Math.floor(Math.random()*(choices.length||s.spots.length))];
    let pos=new V(x,y??s.area.ground(x,z,0),z);
    for(let j=0;j<14;j++){
      let u=x+Math.random()*5-2.5,w=z+Math.random()*5-2.5,b=a.support(u,w,pos.y);
      if(!b.wall&&(fly||Math.abs(b.floor-pos.y)<1)){pos.set(u,fly?pos.y:b.floor,w);break}
    }
-   if(!choices.length){pos.y+=12;fly=true}
-   p.back={pos:p.p.clone(),yaw:p.yaw,fly:p.fly};p.away=5;warp(i,pos,angle*Math.PI/180,!!fly)
+   if(!choices.length){
+     for(let t=0;t<40;t++){
+       const phi=Math.random()*Math.PI*2,l=23+Math.random()*22;
+       pos.copy(p.p);pos.x+=l*Math.cos(phi);pos.z+=l*Math.sin(phi);
+       const b=a.support(pos.x,pos.z,p.p.y);
+       if(b.wall||pos.distanceTo(players[1-i].p)<15||Math.abs(b.floor-p.p.y)>10)continue;
+       pos.y=b.floor;fly=false;break
+     }
+     if(a.support(pos.x,pos.z,pos.y).wall||Math.abs(s.area.ground(pos.x,pos.z,pos.y)-pos.y)>13){
+       pos.copy(p.p);pos.y+=14+Math.random()*9;fly=true
+     }
+   }
+   p.away=.7;warp(i,pos,point(pos,players[1-i].p),!!fly)
+ }
+ function harm(i,amount,kind){
+   const victim=players[i];
+   if(!victim||ended||victim.away>0||victim.shield>0)return;
+   victim.hp=Math.max(0,victim.hp-amount);a.fx.cast('hit',victim.p);send({k:'hit',i});
+   if(kind==='ice')victim.slow=3;
+   if(kind==='exile'&&victim.hp>0)exile(i)
  }
  function launch(i,id,d){
    if(!D.active||ended||count>0||side||!magic.valid(id)||!Number.isFinite(d.lengthSq())||d.lengthSq()<.5)return false;
    const p=players[i],enemy=players[1-i],m=magic.info[id];
-   if(p.away>0||p.next>turn||p.cd[id]>turn)return false;
+   if(p.away>0||p.next>turn||p.cd[id]>turn||s.riders.hold(i))return false;
+   if(s.riders.riders[i]&&['ride','portal','blink'].includes(id))return false;
    p.cd[id]=turn+m.cd;p.next=turn+.32;d.normalize();
    const target=enemy.p.clone().sub(p.p),dist=target.length();
-   if(m.dmg&&target.clone().normalize().dot(d)>.955)d.copy(target).normalize();
+   if(id!=='pilot'&&m.dmg&&target.clone().normalize().dot(d)>.955)d.copy(target).normalize();
+   if(['pilot','ride','exile'].includes(id)){s.riders.start(i,id,p.p,d);return true}
    magic.show(id,p.p,d);send({k:'fx',id,i,p:p.p.toArray(),d:d.toArray()});
    if(id==='shield')p.shield=2.5;
    else if(id==='heal')p.hp=Math.min(100,p.hp+24);
@@ -141,19 +163,25 @@ window.kazeDuel=function(s,a){
      if(!touched&&e<m.range)continue;
      pending.splice(j,1);
      if(!touched||victim.away>0||victim.shield>0)continue;
-     victim.hp=Math.max(0,victim.hp-m.dmg);a.fx.cast('hit',victim.p);send({k:'hit',i});
-     if(q.id==='ice')victim.slow=3;
-     if(q.id==='exile'&&victim.hp>0)exile(i);
+     harm(i,m.dmg,q.id);
      if(victim.hp<=0)break
    }
  }
  function bot(dt){
    const p=players[1];if(p.away>0||self().away>0)return;
    let d=self().p.clone().sub(p.p),l=d.length();d.normalize();p.yaw=point(p.p,self().p);
-   let pace=(p.slow>0?.52:1)*dt,strafe=Math.sin(turn*1.9)*1.45,forward=l>15?2.9:l<6?-1.85:0;
+   const pace=(p.slow>0?.52:1)*dt,strafe=Math.sin(turn*1.9)*(l>24?.52:1.53);
+   const air=self().fly||Math.abs(self().p.y-p.p.y)>2.25||l>18||turn%14>8;
+   let forward=l>13?Math.min(15,3.2+(l-13)*.46):l<6?-2.85:0;
    let x=p.p.x+pace*(d.x*forward-d.z*strafe),z=p.p.z+pace*(d.z*forward+d.x*strafe);
-   let b=a.support(x,z,p.p.y);
-   if(!b.wall&&Math.abs(p.p.y-b.floor)<1.1)p.p.set(x,b.floor,z);
+   const b=a.support(x,z,p.p.y),below=a.support(p.p.x,p.p.z,p.p.y);
+   const blocked=b.wall||Math.abs(p.p.y-b.floor)>1.12&&!p.fly;
+   const goal=blocked?p.p.y+3.5:air?Math.max(b.floor+1.75,self().p.y+1.6+Math.sin(turn*1.77)*1.14):b.floor;
+   const climb=clamp(goal-p.p.y,-pace*7.8,pace*(l>26?11.5:5.7));
+   if(!blocked){p.p.x=x;p.p.z=z}
+   p.p.y=Math.min(below.ceiling-1.58,Math.max((blocked?below:b).floor,p.p.y+climb));
+   p.fly=p.p.y-(blocked?below:b).floor>.15;
+   if(l>40)ai=Math.max(ai,.45);
    if((ai-=dt)<=0){
      const plan=['water','fire','ice','storm','tsunami','shield','dragon','exile','heal','meteor'];
      launch(1,plan[combo++%plan.length],d);ai=1.8+Math.random()*1.15
@@ -176,20 +204,20 @@ window.kazeDuel=function(s,a){
      $(id+'Hp').textContent=v.hp;$(id+'Bar').value=v.hp
    }
    $('timer').textContent=Math.ceil(remaining)+'s';
-   signal.textContent=count>0?Math.ceil(count):me.away>0?'异域转移 · '+Math.ceil(me.away)+' 秒后返回':rival.away>0?'对手已被转移 · '+Math.ceil(rival.away):me.shield>0?'结界保护':me.slow>0?'霜冻减速':'';
+   signal.textContent=count>0?Math.ceil(count):me.away>0?'异域转移':rival.away>0?'对手已被转移 · '+Math.ceil(rival.away):me.shield>0?'结界保护':me.slow>0?'霜冻减速':'';
    signal.hidden=ended||!signal.textContent
  }
  function finish(){
-   ended=true;D.locked=true;display();a.ui.open('mode')
+   ended=true;D.locked=true;s.riders.stop();display();a.ui.open('mode')
  }
  function snapshot(){
    send({k:'state',count,remaining,ended,actors:players.map(p=>({p:p.p.toArray(),yaw:p.yaw,fly:p.fly,hp:p.hp,shield:p.shield,away:p.away,slow:p.slow,seq:p.seq}))})
  }
  function tick(dt){
-   if(!D.active||ended)return;
+   if(!D.active||ended){s.riders.tick(dt);return}
    const me=self(),foe=other();
    me.p.copy(s.pos);me.yaw=s.yaw;me.fly=s.flying;
-   acc+=dt;
+   s.riders.tick(dt);acc+=dt;
    if(count>0){if(!side)count=Math.max(0,count-dt)}
    else{
      turn+=dt;
@@ -197,7 +225,7 @@ window.kazeDuel=function(s,a){
        remaining=Math.max(0,remaining-dt);
        players.forEach((p,i)=>{
          p.shield=Math.max(0,p.shield-dt);p.slow=Math.max(0,p.slow-dt);
-         if(p.away>0&&(p.away=Math.max(0,p.away-dt))===0)warp(i,p.back.pos,p.back.yaw,p.back.fly)
+         p.away=Math.max(0,p.away-dt)
        });
        if(!D.online)bot(dt);hit(dt);
        if(remaining<=0||players.some(p=>p.hp<=0)){finish();if(D.online)snapshot();return}
@@ -217,23 +245,24 @@ window.kazeDuel=function(s,a){
  async function receive(m){
    if(!m||typeof m.k!=='string'||!Number.isSafeInteger(m.r)||!D.online)return;
    if(m.k==='world'&&side&&D.waiting&&m.r===0&&serial>0){
-     if(!Object.hasOwn(s.cfg,m.id)||!['spring','summer','night','dusk','rain'].includes(m.weather))return leave('联机版本不匹配');
+     if(m.ver!==21||!Object.hasOwn(s.cfg,m.id)||!['spring','summer','night','dusk','rain'].includes(m.weather))return leave('联机版本不匹配');
      const token=serial;
      if(!s.ready)return;
      status='正在同步地图…';paint();
      if(s.id!==m.id&&!await a.travel(m.id))return leave('地图加载失败');
      if(token!==serial)return;
-     a.setWeather(m.weather);send({k:'ready'});return
+     a.setWeather(m.weather);send({k:'ready',ver:21});return
    }
-   if(m.k==='ready'&&!side&&D.waiting&&m.r===0){round=1;send({k:'start'});begin();return}
+   if(m.k==='ready'&&!side&&D.waiting&&m.r===0){if(m.ver!==21)return leave('双方请使用相同版本');round=1;send({k:'start'});begin();return}
    if(m.k==='start'&&side&&m.r===round+1&&s.ready){round=m.r;begin();return}
    if(!D.active||ended||m.r!==round)return;
+   s.riders.receive(m);
    if(!side){
      if(m.k==='cast'&&vec(m.d)&&magic.valid(m.id))launch(1,m.id,new V(...m.d));
      if(m.k==='move'&&vec(m.p)&&finite(m.yaw)&&m.seq===other().seq&&other().away<=0&&count<=0){
        const p=other(),pos=new V(...m.p);
        // Reject discontinuities while allowing ordinary LAN jitter.
-       let allowed=Math.min(12,1.4+Math.max(0,turn-botStep)*8);
+       let allowed=Math.min(14,(s.riders.riders[1]?3.8:1.4)+Math.max(0,turn-botStep)*(s.riders.riders[1]?15:8));
        if(p.p.distanceTo(pos)>allowed){warp(1,p.p,p.yaw,p.fly);return}
        botStep=turn;p.p.copy(pos);p.yaw=m.yaw;p.fly=!!m.fly
      }
@@ -273,12 +302,12 @@ window.kazeDuel=function(s,a){
    if(m.type==='connected'){
      status='正在等待双方加载地图…';paint();
      readyTimer=setTimeout(()=>leave('等待对方加载超时'),60000);
-     if(!side)send({k:'world',id:s.id,weather:s.weather})
+     if(!side)send({k:'world',ver:21,id:s.id,weather:s.weather})
    }
    if(m.type==='message'){
      let packet;try{packet=JSON.parse(m.data)}catch{return}
      receive(packet).catch(()=>leave('联机同步中断'))
    }
  });
- return Object.assign(D,{tick,panel,leave,cast})
+ return Object.assign(D,{tick,panel,leave,cast,send,harm})
 };

@@ -18,7 +18,7 @@ page=page.replace(/<script src="(.*?.js)"><\/script>/g,(_,file)=>{
  if(file==='ui.js'||file==='duel.js')src=src.replace("url(places/'+id+'.jpg)","url('+localAssets.pics[id]+')");
  return '<script>\n'+src.replace(/<\/script/ig,'<\\/script')+'\n</script>\n'
 });
-for(const file of ['../LICENSE','../NOTICE.md','THREE-LICENSE.txt']){
+for(const file of ['../LICENSE','../NOTICE.md','THREE-LICENSE.txt','TOKYO-PLATFORM-LICENSE.txt']){
  const notice=read(file);
  if(/<!--|--!?>/.test(notice))throw new Error('Invalid HTML comment in '+file);
  page+='\n<!--\n'+p.basename(file)+'\n'+notice+'\n-->';

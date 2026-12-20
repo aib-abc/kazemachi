@@ -11,7 +11,7 @@ with sync_playwright() as pw:
  else:g=load(b,'steps','&pixel=.83',846,408)
  g.on('pageerror',lambda e:errors.append(str(e)))
  zones=g.evaluate('Object.keys(K.cfg)')
- assert len(zones)==14
+ assert len(zones)==17
  count=0
  for i,zone in enumerate(zones):
   if i:clickmap(g,zone)

@@ -1,4 +1,23 @@
 .cards.fourMaps{grid-template-columns:repeat(2,1fr)}
+#year{position:absolute;left:var(--left);top:calc(var(--top) + 63px);font-size:12px;min-height:35px;background:#0f3a50cf}
+#hud.driving #year,#hud.editing #year{display:none}
+@media(max-width:720px){#actions #followShot{padding:7px}#actions button{padding:8px 11px}}
+@media(orientation:portrait){#year{top:calc(var(--top) + 105px)}}
+#actions{position:absolute;display:flex;gap:7px;align-items:center;bottom:calc(var(--bottom) + 51px);left:50%;transform:translateX(-50%)}
+#actions button{background:linear-gradient(150deg,#156e7e,#0d364f);box-shadow:0 3px 13px #0917326b;min-height:40px;padding:8px 18px;color:#f4ffff;border-color:#b6edeb;white-space:nowrap;font-weight:650}
+#actions #standDown{background:#173143cb}
+#actions #engage:disabled{opacity:.73}
+#charge{font:600 13px system-ui;color:#fff;white-space:nowrap;padding:6px 9px;background:#123956b3;border-radius:20px}
+#hud.driving #moves,#hud.driving #deck,#hud.driving #pace,#hud.driving #aim,#hud.driving #weather{display:none}
+#hud.driving #actions{bottom:calc(var(--bottom) + 24px);left:auto;right:var(--right);transform:none}
+#hud.driving #engage{min-height:55px;font-size:16px;border-color:#ffe2b0;background:linear-gradient(130deg,#138caa,#1e5388)}
+#hud.atGun #engage{background:linear-gradient(140deg,#d36a36,#873e29)}
+#hud.driving #reticle{position:absolute;left:50%;top:50%;width:27px;height:27px;transform:translate(-50%,-50%);border-radius:50%;border:1.6px solid #fff;box-shadow:0 0 3px #052333}
+#hud.driving #reticle:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);background:#ffecd2;border-radius:6px;box-shadow:0 0 3px #052333}
+#hud.editing #actions{display:none}
+#moves .spell[data-art=ride],#moves .spell[data-art=pilot]{background:linear-gradient(135deg,#62dfeb,#07668a 68%,#164274)!important}
+@media(min-width:901px){#actions:not([hidden])~#notice{bottom:calc(var(--bottom) + 99px)}}
+@media(max-width:680px){#actions{bottom:calc(var(--bottom) + 60px)}.atlasTabs button{font-size:12px;padding:6px 9px}}
 #atlas .location small{max-width:16vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #battleHud:not([hidden])~#notice{max-width:51vw;overflow:hidden;text-overflow:ellipsis}
 #hud:has(#battleHud:not([hidden])) #weather{display:none}

@@ -291,7 +291,7 @@ function dragon(g,p,path){
        place(f,r*(u*cos(a)+v*sin(a)),r*(v*cos(a)-u*sin(a)),0,A.array,(j*cols+i)*3)
      }
      for(let i=0;i<5;i++){
-       const s=i/4,crest=.82+.5*sin(2.14*j+1.24)+.22*sin(4.31*j),height=r*(.89+s*crest);
+       const s=i/4,crest=.82+.5*sin(2.14*j+1.24)+.22*sin(4.31*j),height=r*(.89+s*crest*(p.saddle?step(.06,.14,Math.abs(k-.21)):1));
        place(f,height*sin(a),height*cos(a),-r*s*1.46,B.array,(j*5+i)*3)
      }
    }
@@ -673,6 +673,58 @@ function spell(kind){
    unique.forEach(item=>item.dispose());
  }};
 }
+// Sample a moving spine by arc length. Its first section follows the head,
+// successive sections follow their predecessor at a fixed distance.
+function livingDragon(scene,ridden){
+ const g=new T.Group(),p={...cfg.dragon,saddle:ridden,span:ridden?15:12.4,width:ridden?.60:.465};
+ const n=64,h=p.span/n,chain=Array.from({length:n+1},()=>new V()),axis=new V(),side=new V(),rear=new V();
+ let first=true,clock=0;
+ const path={len:100,get(d,f){
+   const i=Math.min(n-.0001,Math.max(0,(24-d)/h)),j=Math.floor(i);
+   f.p.lerpVectors(chain[j],chain[j+1],i-j);
+   f.z.subVectors(chain[Math.max(0,j-1)],chain[Math.min(n,j+2)]).normalize();
+   if(j===0)f.z.copy(axis);
+   f.x.crossVectors(up,f.z).normalize();f.y.crossVectors(f.z,f.x).normalize();
+   const ripple=Math.max(0,i/n-.23);
+   f.p.addScaledVector(f.x,Math.sin(clock*4-i*.124)*ripple*1.45);
+   f.p.y+=Math.cos(clock*3.35-i*.159)*ripple*.73;
+   return f
+ }};
+ const skin=dragon(g,p,path),trail=wake(g,'dragon',p,path);scene.add(g);
+ return {draw(point,d,t){
+   clock=t;axis.copy(d).normalize();side.crossVectors(up,axis).normalize();
+   if(ridden){axis.y*=.17;axis.normalize()}
+   const reset=first||point.distanceToSquared(chain[0])>110;
+   chain[0].copy(point);
+   if(ridden){
+     chain[0].addScaledVector(axis,2.9).addScaledVector(side,.42*sin(2.3*t));
+     chain[0].y+=.47+.1*sin(3.8*t)
+   }
+   const fixed=ridden?13:3;
+   for(let i=1;i<=n;i++){
+     let v=chain[i];
+     if(i<=fixed){
+       v.copy(chain[0]).addScaledVector(axis,-h*i);
+       if(ridden){
+         let u=i/fixed;
+         v.copy(chain[0]).lerp(point,u).addScaledVector(axis,(2.9-h*fixed)*u);
+         v.y-=.59*u+.22*sin(u*PI)
+       }
+     }else if(ridden){
+       const u=(i-fixed)/(n-fixed);
+       // Keep the saddle tangent aligned with the rider, even during a stationary turn.
+       v.copy(chain[fixed]).addScaledVector(axis,-h*(i-fixed));
+       v.y-=.53*Math.sin(u*4.1)+.23*Math.sin(u*9.6-3*t)*u
+     }else{
+       if(reset)v.copy(chain[i-1]).addScaledVector(axis,-h);
+       rear.subVectors(chain[i-1],chain[i-2]).normalize();
+       v.sub(chain[i-1]).normalize();
+       v.lerp(rear,v.dot(rear)<.35?.85:.33).normalize().multiplyScalar(h).add(chain[i-1])
+     }
+   }
+   first=false;skin(24,t,24-p.span,1);trail(24,t,24-p.span,.75)
+ },dispose(){g.removeFromParent();g.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}}
+}
 window.makeMagic=function makeMagic(scene){
  const pool=new Map(),active=[];
  // Retain at most one mesh set for each spell, reuse for a second cast and dispose
@@ -695,7 +747,7 @@ window.makeMagic=function makeMagic(scene){
    }
  }
  function clear(){active.length=0;pool.forEach(v=>v.dispose());pool.clear()}
- return {cast,update,clear};
+ return {cast,update,clear,companion:ridden=>livingDragon(scene,ridden)};
 };
 })();
 
