@@ -4,7 +4,7 @@
 (function(){
 'use strict';
 const SR=24000,TAU=Math.PI*2,{sin,cos,exp,sqrt,min,max,abs}=Math,clamp=x=>min(1,max(0,x));
-const wetMaps=['lake','coast','garden'];
+const wetMaps=['lake','coast','garden','tide1','tide2','tide3','tide4','tide5'];
 function turn(x){x=clamp(x);return x*x*(3-2*x)}
 function randomSource(seed){
   return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
@@ -277,7 +277,7 @@ window.kazeSound=function kazeSound(){
  function mix(flying,force=false){
    if(!ctx||(!force&&clock-lastBlend<.13&&flying===lastFly))return;
    lastBlend=clock;lastFly=flying;
-   const rain=weather==='rain',night=weather==='night',coast=map==='coast',lake=map==='lake';
+   const rain=weather==='rain',night=weather==='night',coast=map==='coast'||map.startsWith('tide'),lake=map==='lake';
    const flight=flying?min(1,smoothedSpeed/12):0;
    const swell=.54+.31*sin(.95*clock)+.14*sin(.63*clock+1.4);
    const wind=1+.189*sin(.71*clock)+.16*sin(.279*clock+3);

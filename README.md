@@ -8,9 +8,37 @@
 >
 > **角色、模型、美术等素材不随代码授权。** 第三方素材归各自权利人，项目作者不拥有这些素材的版权，也不能代为授权。转发整包或复用素材前，请先核实权限并阅读[素材清单与免责声明](NOTICE.md)。
 
-**[直接下载安卓 APK](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi.apk)** · [下载电脑离线版](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi-desktop.html) · [观看演示视频](https://github.com/aib-abc/kazemachi/releases/download/v1.0.0/Kazemachi-tour-1080p.mp4)
+**[直接下载安卓 APK](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi.apk)** · [下载电脑离线版](https://github.com/aib-abc/kazemachi/releases/latest/download/Kazemachi-desktop.html) · [观看 1.0 演示视频](https://github.com/aib-abc/kazemachi/releases/download/v1.0.0/Kazemachi-tour-1080p.mp4)
 
 [最新版本](https://github.com/aib-abc/kazemachi/releases/latest) · [操作指南](使用说明.md) · [实测截图](安卓实测/)
+
+## 2.2.0 · 潮汐之上
+
+点左上角地名，选第五区「潮汐之上」。从红瓦屋顶俯冲到海面，贴着龙骨飞进港湾，或穿过暗河尽头的光隙，在洞口追上铜色飞龙。
+
+五张原创地图各有 **8 个落脚点** 和一条 **60 秒实时航线**。进入地图后点「航拍 · 60 秒」，随时点「退出航拍」即可回到原处，继续自由飞行。航拍声音跟随「环境音」开关，画面带半透明「X：小梦」水印。
+
+| 地图 | 航拍沿途 |
+| --- | --- |
+| 骨拱入港 | 从云下俯冲，贴水穿过巨拱，在双帆之间转向钟楼。 |
+| 龙脊长湾 | 顺长堤掠过一排肋骨，透过龙首眼眶望向白帆。 |
+| 花巷见帆 | 跌入花巷，沿石阶下行，穿过骨桥后绕帆升空。 |
+| 风过白阶 | 从双牙之间逆坡飞进山城，越过屋脊再沿白阶俯冲。 |
+| 洞天龙吟 | 从海洞追上飞龙，掠过三桅船，与它一同穿过海蚀拱。 |
+
+以下画面取自电脑实时漫游版。点击图片可查看大图。
+
+| 骨拱入港 | 龙脊长湾 |
+| --- | --- |
+| [![骨拱与港口](电脑实测/tide1.jpg)](电脑实测/tide1.jpg) | [![红瓦与龙骨](电脑实测/tide2.jpg)](电脑实测/tide2.jpg) |
+| **花巷见帆** | **风过白阶** |
+| [![穿过紫藤巷](电脑实测/tide3.jpg)](电脑实测/tide3.jpg) | [![白阶通向海湾](电脑实测/tide4.jpg)](电脑实测/tide4.jpg) |
+
+[![洞天龙吟，飞龙掠过洞口](电脑实测/tide5.jpg)](电脑实测/tide5.jpg)
+
+[建模脚本与着色器](studio/) · [五套 Blender 工程、完整网格与镜头数据](https://github.com/aib-abc/kazemachi/releases/tag/v2.2.0) · [移动端转换说明](tools/tide.md)
+
+## 风见町的六处街景
 
 | 四谷坂道 | 水镜湖 | 雨音庭园 |
 | --- | --- | --- |
@@ -55,7 +83,7 @@
 | **浮游城** | **起始之镇** | **湖畔木屋** | **迷宫区** |
 | ![云上全景](game/places/castle.jpg) | ![转移门](game/places/origin.jpg) | ![木屋](game/places/cabin.jpg) | ![青焰大厅](game/places/labyrinth.jpg) |
 
-点左上角地名，在四个区域的 17 张地图、199 个落脚点之间自由漫游。可在第一、第三人称之间切换，步行或飞行，体验落樱、初夏、黄昏、星夜和细雨。
+点左上角地名，在五个区域的 22 张地图、239 个落脚点之间自由漫游。可在第一、第三人称之间切换，步行或飞行，体验落樱、初夏、黄昏、星夜和细雨。
 
 - **单人对练**　点右上角双剑或按 U，从当前地图开战。每局两分钟，生命耗尽即结束。
 - **安卓局域网双人对战**　双方安装同一版本并连接同一可信 Wi-Fi。房主创建房间，另一人填入显示的地址和六位配对码。游戏不提供公网匹配。

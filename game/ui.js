@@ -22,6 +22,7 @@ const layout=kazeLayout(s,a,{close,clean,release,open,hint});
 const modes={spring:'落樱',summer:'初夏',dusk:'黄昏',night:'星夜',rain:'细雨'};
 let timer,activeMap,spawn,contact=new Map(),cx=0,cy=0,jid=null,delayed=null,cur=0;
 function hint(text,ms=1850){let el=$('notice');el.textContent=text;el.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('show'),ms)}
+$('tour').onclick=a.tour;$('flightExit').onclick=a.exitTour;
 $('year').onclick=async()=>{
  if(!s.ready||s.menu||s.duel.active||s.duel.waiting)return;
  const [p,yaw,fly,pitch]=[s.pos.clone(),s.yaw,s.flying,s.pitch];
@@ -31,6 +32,7 @@ $('year').onclick=async()=>{
  hint(s.cfg[s.id][0])
 };
 function refresh(){
+ $('tour').hidden=!s.area?.flight||!!s.duel?.active||!!s.duel?.waiting;
  $('year').hidden=!['koenji','future'].includes(s.id)||!!s.duel?.active;
  $('year').textContent=s.id==='koenji'?'前往 2126 年':'返回 2026 年';
  $('place').textContent=s.cfg[s.id][0];$('spot').textContent=s.name||'';
@@ -59,7 +61,7 @@ function open(name){
  if(name==='book'){s.spells.panel(el);return}
  if(name==='atlas'){
    activeMap=s.id;
-   el.innerHTML='<div class="atlasTabs"><button data-start="0">风见町</button><button data-start="6">希干希纳区</button><button data-start="10">艾恩葛朗特</button><button data-start="14">东京访景</button></div><div class="cards">'+Object.entries(s.cfg).map(([id,[title,sub]],i)=>'<button class="card" data-zone="'+id+'" style="background-image:linear-gradient(0deg,#061e38d9,transparent 72%),url(places/'+id+'.jpg)"><em>'+String(i+1).padStart(2,'0')+'</em><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')+'</div><div class="routes" id="stops"></div>';
+   el.innerHTML='<div class="atlasTabs"><button data-start="0">风见町</button><button data-start="6">希干希纳区</button><button data-start="10">艾恩葛朗特</button><button data-start="14">东京访景</button><button data-start="17">潮汐之上</button></div><div class="cards">'+Object.entries(s.cfg).map(([id,[title,sub]],i)=>'<button class="card" data-zone="'+id+'" style="background-image:linear-gradient(0deg,#061e38d9,transparent 72%),url(places/'+id+'.jpg)"><em>'+String(i+1).padStart(2,'0')+'</em><span><b>'+title+'</b><small>'+sub+'</small></span></button>').join('')+'</div><div class="routes" id="stops"></div>';
    function select(id){
     activeMap=id;for(let btn of $$('.card'))btn.classList.toggle('chosen',btn.dataset.zone===id);
     let t=$('stops');
@@ -72,7 +74,7 @@ function open(name){
     }
    }
    for(let btn of $$('.card'))btn.onclick=()=>{let m=btn.dataset.zone;if(m===activeMap&&m!==s.id)a.travel(m);else select(m)};
-   function groupFor(i){return i<6?0:i<10?6:i<14?10:14}
+   function groupFor(i){return i<6?0:i<10?6:i<14?10:i<17?14:17}
    function showRegion(n){
      el.querySelector('.cards').classList.toggle('fourMaps',n===6||n===10);
      const filtered=Object.keys(s.cfg).filter((id,i)=>groupFor(i)===n);
@@ -152,7 +154,7 @@ stick.onpointerdown=e=>{
 stick.onpointermove=e=>{if(jid===e.pointerId)stickPos(e)};
 stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=e=>{if(jid===e.pointerId){jid=null;setStick(0,0);stick.classList.remove('on')}};
 const cv=$('game');
-cv.onpointerdown=e=>{if(!s.ready||s.menu)return;cv.setPointerCapture(e.pointerId);contact.set(e.pointerId,{x:e.clientX,y:e.clientY,length:0})};
+cv.onpointerdown=e=>{if(!s.ready||s.menu||s.touring)return;cv.setPointerCapture(e.pointerId);contact.set(e.pointerId,{x:e.clientX,y:e.clientY,length:0})};
 cv.onpointermove=e=>{
  let p=contact.get(e.pointerId);if(!p)return;let dx=e.clientX-p.x,dy=e.clientY-p.y;p.length+=Math.hypot(dx,dy);
  if(contact.size===2){
@@ -165,10 +167,11 @@ cv.onpointermove=e=>{
  p.x=e.clientX;p.y=e.clientY
 };
 cv.onpointerup=cv.onlostpointercapture=cv.onpointercancel=e=>{let p=contact.get(e.pointerId);if(p&&s.hide&&p.length<7)clean(false);contact.delete(e.pointerId)};
-cv.onwheel=e=>{if(s.menu)return;s.pref.radius=clamp(s.pref.radius*Math.exp(e.deltaY*.0012),1.45,9)};
+cv.onwheel=e=>{if(s.menu||s.touring)return;s.pref.radius=clamp(s.pref.radius*Math.exp(e.deltaY*.0012),1.45,9)};
 window.oncontextmenu=e=>e.preventDefault();
 addEventListener('pointerdown',()=>a.audio?.unlock(),true);
 function back(e){
+ if(s.touring){a.exitTour();e.preventDefault();return}
  if(keys.back()){e.preventDefault();return}
  if(s.menu==='layout'){layout.cancel();e.preventDefault();return}
  if(s.menu){close();e.preventDefault()}else if(s.riders?.driving){if(s.riders.stations[s.duel.local]>=0)s.riders.exit();else s.riders.interact();e.preventDefault()}else if(s.hide){clean(false);e.preventDefault()}
@@ -180,6 +183,7 @@ for(let id of arts)commands[id]=()=>a.cast(id);
 addEventListener('keydown',e=>{
  if(e.target.closest?.('input')&&e.target.type!=='range'&&e.key!=='Escape')return;
  if(keys.codeOf(e)==='Escape'){if(!e.repeat)back(e);return}
+ if(s.touring){e.preventDefault();return}
  keys.down(e,commands)
 });
 addEventListener('keyup',keys.up);addEventListener('blur',release);

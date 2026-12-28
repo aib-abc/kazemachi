@@ -32,6 +32,11 @@ window.kazeZones={
   labyrinth:['迷宫区','艾恩葛朗特 · 青焰大厅','night'],
   ame:['青時雨','新宿御苑 · 2youg1','rain'],
   koenji:['高圆寺站 2026','中央线 · norio','dusk'],
-  future:['高圆寺站 2126','百年之后 · norio','summer']
+  future:['高圆寺站 2126','百年之后 · norio','summer'],
+  tide1:['骨拱入港','潮汐之上 · 海上钟楼','summer'],
+  tide2:['龙脊长湾','潮汐之上 · 龙骨长堤','summer'],
+  tide3:['花巷见帆','潮汐之上 · 紫藤石巷','summer'],
+  tide4:['风过白阶','潮汐之上 · 白帆浅湾','summer'],
+  tide5:['洞天龙吟','潮汐之上 · 翼龙与暗河','summer']
 };
-window.kazeZoneBuild=(id,k,s)=>id==='ame'?ameWorld(k,s):['koenji','future'].includes(id)?stationWorld(id,k,s):['gate','day','wheat','citadel'].includes(id)?wallWorld(id,k,s):ainWorld(id,k,s);
+window.kazeZoneBuild=(id,k,s)=>id.startsWith('tide')?tideWorld(id,k,s):id==='ame'?ameWorld(k,s):['koenji','future'].includes(id)?stationWorld(id,k,s):['gate','day','wheat','citadel'].includes(id)?wallWorld(id,k,s):ainWorld(id,k,s);

@@ -28,6 +28,18 @@ local.properties
 /tools/*
 !/tools/*.py
 !/tools/desktop.cjs
+!/tools/tide.md
+
+# Studio source assets and local render caches are separate from game/realms/.
+/studio/work/
+/studio/check/
+/studio/renders/
+/studio/source/
+/studio/tex/
+/studio/tools/*.dll
+/studio/tools/*.exe
+/studio/*.blend*
+
 __pycache__/
 *.pyc
 node_modules/

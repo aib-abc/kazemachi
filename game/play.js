@@ -77,6 +77,7 @@ function dispose(k){
 }
 const idle=()=>new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));
 async function travel(id,spot=0){
+ exitTour();
  if(!Object.prototype.hasOwnProperty.call(cfg,id))id='steps';busy=true;s.ready=false;ui.close();ui.release();s.riders.clear();magic.clear();api.fx?.clear();
  const loading=$('loader');loading.hidden=false;$('loadingText').textContent='正在前往 '+cfg[id][0];
  await idle();
@@ -100,7 +101,9 @@ async function travel(id,spot=0){
  await idle();busy=false;step(1/60);loading.hidden=true;s.ready=true;s.revision=(s.revision||0)+1;return true;
 }
 function go(i){
+ exitTour();
  s.riders.clear();
+ area.onPlace?.(i);
  const row=s.spots[i]||s.spots[0];let [label,x,z,yaw,pitch,y,f]=row;
  casting=0;s.place=i;s.name=label;s.yaw=yaw*rad;s.pitch=pitch*rad;
  P.set(x,typeof y==='number'?y:area.ground(x,z,0),z);
@@ -116,7 +119,9 @@ function setWeather(v){
 const none=[];
 function support(x,z,y,body=.165,view=false){
  const distant=far.query(x,z),list=distant?distant.list:environment.grid.get(Math.floor(x/8)+','+Math.floor(z/8))||none;
- let floor=distant?distant.height:area.ground(x,z,y);let wall=false,roof=-Infinity,ceiling=Infinity;
+ const surface=area.surface?.(x,z,y);
+ let floor=distant?distant.height:surface?.floor??area.ground(x,z,y);
+ let ceiling=surface?.ceiling??Infinity,wall=ceiling<y+(view?.06:1.54),roof=-Infinity;
  let X=distant?distant.x:x,Z=distant?distant.z:z;
  for(let i=0;i<list.length;i++){
    let q=list[i],dx=X-q.x,dz=Z-q.z;
@@ -241,7 +246,37 @@ function place(pos,yaw=s.yaw,fly=false){
  facing=pi-yaw;hero.position.copy(P);hero.rotation.y=facing;ui.release();ui.refresh();
  far.draw(P.x,P.z,cam);renderer.shadowMap.needsUpdate=true
 }
+// Keep player coordinates, movement state and the live simulation independent
+// of the camera rail. Use real elapsed time even when rendering below 15 FPS.
+let startedAt=0,pauseAt=null;
+const tourView=$('flightView'),progress=tourView.querySelector('i');
+function resumeMusic(){
+ if(pref.volume&&s.touring&&!halt)area.music.play().catch(()=>{})
+}
+function tour(){
+ if(!s.ready||busy||s.menu||s.touring||!area.flight||s.duel.active||s.duel.waiting||s.riders.driving)return;
+ if(s.riders.riding){ui.hint('请先离开坐骑');return}
+ ui.clean(true);audio?.suspend();hero.visible=shade.visible=false;
+ magic.clear();api.fx?.clear();tourView.hidden=false;
+ s.touring=true;startedAt=performance.now();pauseAt=null;
+ area.music.currentTime=0;resumeMusic();
+ progress.style.transform='scaleX(0)'
+}
+function exitTour(){
+ if(!s.touring)return;
+ s.touring=false;tourView.hidden=true;area.music.pause();pauseAt=null;
+ ui.clean(false);resize();area.update(0);if(!halt)audio?.resume()
+}
 function step(dt){
+ if(s.touring){
+   const seconds=((pauseAt??performance.now())-startedAt)*.001;
+   if(seconds<60){
+     area.flight(seconds,cam);sky.update(s.t+seconds,cam.position);
+     progress.style.transform='scaleX('+seconds/60+')';
+     renderer.info.reset();render(pref.quality>0);return
+   }
+   exitTour()
+ }
  s.t+=dt;move(dt);s.duel.tick(dt);camera();far.draw(P.x,P.z,cam);area.update?.(dt,s.t);sky.update(s.t,P);
  s.spells.tick(dt);magic.update(dt);ui.tick();renderer.info.reset();render(pref.quality>0)
 }
@@ -252,9 +287,13 @@ function loop(ms){
  step(dt)
 }
 function freeze(v){
- halt=v;ui.release();if(v)audio?.suspend();else audio?.resume()
+ halt=v;ui.release();
+ if(s.touring){
+   if(v){pauseAt??=performance.now();area.music.pause()}
+   else if(pauseAt!==null){startedAt+=performance.now()-pauseAt;pauseAt=null;resumeMusic()}
+ }else if(v)audio?.suspend();else audio?.resume()
 }
-const api={move,camera,place,travel,go,cast,toggleFlight,save,setWeather,resize,step,cam,scene,support,sky,magic,audio,hero,renderer,async quality(n){pref.quality=n;save();resize();await model();setWeather(s.weather)},restore(){if(s.duel.active){ui.hint("对战中不能自由传送");return}go(s.place)}};
+const api={tour,exitTour,move,camera,place,travel,go,cast,toggleFlight,save,setWeather,resize,step,cam,scene,support,sky,magic,audio,hero,renderer,async quality(n){pref.quality=n;save();resize();await model();setWeather(s.weather)},restore(){if(s.duel.active){ui.hint("对战中不能自由传送");return}go(s.place)}};
 s.api=api;
 const ui=window.interfaceFor(s,api);api.ui=ui;api.fx=makeTides(scene,s);
 s.spells=kazeGrimoire(s,api);

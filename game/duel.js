@@ -1,6 +1,7 @@
 // The host simulates both combatants. Clients submit movement and cast intent.
 // HP, displacement, debuffs, round time and the outcome all come from the host.
 window.kazeDuel=function(s,a){
+ const version=22;
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
  const T=THREE,V=T.Vector3,$=id=>document.getElementById(id),lan=window.KazeLAN,magic=s.spells;
  const hud=$('battleHud'),signal=$('signal'),aim=$('aim'),tag=$('enemyTag');
@@ -245,15 +246,15 @@ window.kazeDuel=function(s,a){
  async function receive(m){
    if(!m||typeof m.k!=='string'||!Number.isSafeInteger(m.r)||!D.online)return;
    if(m.k==='world'&&side&&D.waiting&&m.r===0&&serial>0){
-     if(m.ver!==21||!Object.hasOwn(s.cfg,m.id)||!['spring','summer','night','dusk','rain'].includes(m.weather))return leave('联机版本不匹配');
+     if(m.ver!==version||!Object.hasOwn(s.cfg,m.id)||!['spring','summer','night','dusk','rain'].includes(m.weather))return leave('联机版本不匹配');
      const token=serial;
      if(!s.ready)return;
      status='正在同步地图…';paint();
      if(s.id!==m.id&&!await a.travel(m.id))return leave('地图加载失败');
      if(token!==serial)return;
-     a.setWeather(m.weather);send({k:'ready',ver:21});return
+     a.setWeather(m.weather);send({k:'ready',ver:version});return
    }
-   if(m.k==='ready'&&!side&&D.waiting&&m.r===0){if(m.ver!==21)return leave('双方请使用相同版本');round=1;send({k:'start'});begin();return}
+   if(m.k==='ready'&&!side&&D.waiting&&m.r===0){if(m.ver!==version)return leave('双方请使用相同版本');round=1;send({k:'start'});begin();return}
    if(m.k==='start'&&side&&m.r===round+1&&s.ready){round=m.r;begin();return}
    if(!D.active||ended||m.r!==round)return;
    s.riders.receive(m);
@@ -302,7 +303,7 @@ window.kazeDuel=function(s,a){
    if(m.type==='connected'){
      status='正在等待双方加载地图…';paint();
      readyTimer=setTimeout(()=>leave('等待对方加载超时'),60000);
-     if(!side)send({k:'world',ver:21,id:s.id,weather:s.weather})
+     if(!side)send({k:'world',ver:version,id:s.id,weather:s.weather})
    }
    if(m.type==='message'){
      let packet;try{packet=JSON.parse(m.data)}catch{return}
