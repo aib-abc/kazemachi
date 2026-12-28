@@ -21,6 +21,7 @@ with sync_playwright() as pw:
         assert g.evaluate('K.id')==key
         assert g.evaluate('K.spots.length')==8
         assert g.is_visible('#tour')
+        assert '小梦' not in g.inner_text('body')
         g.wait_for_function("K.area.music.readyState>=2")
         assert abs(g.evaluate("K.area.music.duration")-60)<.09
         stats=g.evaluate("""()=>{
@@ -40,7 +41,8 @@ with sync_playwright() as pw:
         g.tap('#tour')
         g.wait_for_function("K.touring && K.area.music.currentTime>.12")
         assert g.is_hidden('#hud') and g.is_visible('#flightExit')
-        assert g.inner_text('#flightView span')=='X：小梦'
+        assert g.inner_text('#flightView').strip()==g.inner_text('#flightExit').strip()
+        assert '小梦' not in g.inner_text('body')
         g.keyboard.press("KeyF")
         g.evaluate("dispatchEvent(new Event('kaze:pause'))")
         assert g.evaluate("K.area.music.paused")

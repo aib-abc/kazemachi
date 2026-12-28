@@ -4,7 +4,6 @@
 #tour{background:linear-gradient(118deg,#146874e8,#184360da);letter-spacing:.04em;padding:7px 15px}
 #flightView{position:fixed;inset:0;touch-action:none;pointer-events:auto}
 #flightExit{position:absolute;top:var(--top);right:var(--right);font-size:12px;border-radius:26px;padding:10px 14px;background:#081e3480;color:#fff}
-#flightView span{position:absolute;right:calc(var(--right) + 12px);bottom:calc(var(--bottom) + 9px);font-size:clamp(13px,2.25vmin,24px);opacity:.44;letter-spacing:.1em;text-shadow:0 1px 4px #102431a0}
 #flightView i{position:absolute;bottom:0;width:100%;height:2px;transform-origin:left;background:#f9fff9ae;transform:scaleX(0)}
 @media(max-width:720px){#actions #followShot{padding:7px}#actions button{padding:8px 11px}}
 @media(orientation:portrait){#tour,#year{top:calc(var(--top) + 105px)}}
